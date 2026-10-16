@@ -1,6 +1,7 @@
 package com.ecc.job.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.ecc.job.dto.CreateJobRequest;
 import com.ecc.job.model.JobType;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -70,10 +72,22 @@ class JobControllerIntegrationTest {
         int id = (int) createJob(JobType.COMPANY_LIST_UPDATE, List.of("GPW-filterById"));
 
         mockMvc
-            .perform(get("/api/jobs").param("id", String.valueOf(id)))
+            .perform(get("/api/jobs").param("filter", filter("id", "=", id)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data._embedded.items.length()").value(1))
             .andExpect(jsonPath("$.data._embedded.items[0].id").value(id));
+    }
+
+    @Test
+    void getJobs_filtersByIdIsAnyOf() throws Exception {
+        int firstId = (int) createJob(JobType.COMPANY_LIST_UPDATE, List.of("GPW-isAnyOf-1"));
+        int secondId = (int) createJob(JobType.COMPANY_LIST_UPDATE, List.of("GPW-isAnyOf-2"));
+        createJob(JobType.COMPANY_LIST_UPDATE, List.of("GPW-isAnyOf-3"));
+
+        mockMvc
+            .perform(get("/api/jobs").param("filter", filter("id", "isAnyOf", List.of(firstId, secondId))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data._embedded.items.length()").value(2));
     }
 
     @Test
@@ -93,18 +107,87 @@ class JobControllerIntegrationTest {
         String startedAt = created.path("startedAt").asString();
 
         mockMvc
-            .perform(get("/api/jobs").param("startedAt", startedAt).param("scope", "GPW-filterStartedAt"))
+            .perform(
+                get("/api/jobs").param(
+                    "filter",
+                    objectMapper.writeValueAsString(
+                        List.of(Map.of("field", "startedAt", "operator", "is", "value", startedAt), Map.of("field", "scope", "operator", "equals", "value", "GPW-filterStartedAt"))
+                    )
+                )
+            )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data._embedded.items.length()").value(1))
             .andExpect(jsonPath("$.data._embedded.items[0].id").value(id));
     }
 
     @Test
+    void getJobs_filtersByScopeContains() throws Exception {
+        int id = (int) createJob(JobType.COMPANY_LIST_UPDATE, List.of("GPW-contains-NEEDLE-suffix"));
+
+        mockMvc
+            .perform(get("/api/jobs").param("filter", filter("scope", "contains", "NEEDLE")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data._embedded.items.length()").value(1))
+            .andExpect(jsonPath("$.data._embedded.items[0].id").value(id));
+    }
+
+    @Test
+    void getJobs_filtersByJobStatusIsAnyOf() throws Exception {
+        createJob(JobType.COMPANY_LIST_UPDATE, List.of("GPW-statusAnyOf"));
+
+        mockMvc
+            .perform(get("/api/jobs").param("filter", filter("jobStatus", "isAnyOf", List.of("RUNNING", "QUEUED"))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data._embedded.items.length()").value(greaterThanOrEqualTo(1)));
+    }
+
+    @Test
     void getJobs_withMalformedStartedAt_returnsInvalidRequest() throws Exception {
         mockMvc
-            .perform(get("/api/jobs").param("startedAt", "not-a-date"))
+            .perform(get("/api/jobs").param("filter", filter("startedAt", "is", "not-a-date")))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void getJobs_withUnfilterableField_returnsInvalidRequest() throws Exception {
+        mockMvc
+            .perform(get("/api/jobs").param("filter", filter("triggeredBy", "equals", "someone")))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void getJobs_withUnsupportedOperatorForField_returnsInvalidRequest() throws Exception {
+        mockMvc
+            .perform(get("/api/jobs").param("filter", filter("jobType", "after", "COMPANY_LIST_UPDATE")))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void getJobs_withMalformedFilterJson_returnsInvalidRequest() throws Exception {
+        mockMvc
+            .perform(get("/api/jobs").param("filter", "{not-valid-json"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"));
+    }
+
+    private String filter(String field, String operator, Object value) throws Exception {
+        return objectMapper.writeValueAsString(List.of(Map.of("field", field, "operator", operator, "value", value)));
+    }
+
+    @Test
+    void getJobs_sortedByScope_returnsInvalidRequest() throws Exception {
+        mockMvc
+            .perform(get("/api/jobs").param("sort", "scope"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void getJobs_sortedByCreatedAt_isAccepted() throws Exception {
+        mockMvc.perform(get("/api/jobs").param("sort", "createdAt,desc")).andExpect(status().isOk());
     }
 
     @Test

@@ -40,8 +40,8 @@ public class JobModelAssembler extends RepresentationModelAssemblerSupport<Job, 
     }
 
     /**
-     * Converts {@code job} to a {@link JobModel}, adding a self link, a link to its logs, and, if the job is still {@link JobStatus#RUNNING} or
-     * {@link JobStatus#QUEUED}, a link to cancel it.
+     * Converts {@code job} to a {@link JobModel}, adding a self link, links to its log history and live log stream, and, if the job is still
+     * {@link JobStatus#RUNNING} or {@link JobStatus#QUEUED}, a link to cancel it.
      *
      * @param job the job to convert
      * @return the resulting {@link JobModel} with its HATEOAS links attached
@@ -52,6 +52,7 @@ public class JobModelAssembler extends RepresentationModelAssemblerSupport<Job, 
 
         model.add(linkTo(methodOn(JobController.class).getJob(job.getId())).withSelfRel());
         model.add(linkTo(methodOn(JobLogController.class).getJobLogs(job.getId(), null)).withRel("logs"));
+        model.add(linkTo(methodOn(JobLogController.class).streamJobLogs(job.getId())).withRel("logs-stream"));
 
         if (job.getJobStatus() == JobStatus.RUNNING || job.getJobStatus() == JobStatus.QUEUED) {
             model.add(linkTo(methodOn(JobController.class).cancelJob(job.getId())).withRel("cancel"));

@@ -27,6 +27,7 @@ public abstract class AbstractRemoteJobTypeExecutionHandler implements JobTypeEx
 
     private final RestTemplate restTemplate;
     private final String url;
+    private final String cancelUrlTemplate;
     private final ApplicationEventPublisher events;
 
     /**
@@ -36,11 +37,20 @@ public abstract class AbstractRemoteJobTypeExecutionHandler implements JobTypeEx
      * @param baseUrl the target service's base URL
      * @param path this job type's endpoint on that service — specific to the job type this handler {@link #supports()}, not shared with other
      *     handlers even when they target the same service
+     * @param cancelPath the target service's endpoint for cancelling an in-flight job, containing a {@code {jobId}} placeholder — shared across job
+     *     types, since cancellation only needs the job id
      * @param events used to publish a failed {@link JobCompletedEvent} if the handoff call itself fails
      */
-    protected AbstractRemoteJobTypeExecutionHandler(RestTemplate restTemplate, String baseUrl, String path, ApplicationEventPublisher events) {
+    protected AbstractRemoteJobTypeExecutionHandler(
+        RestTemplate restTemplate,
+        String baseUrl,
+        String path,
+        String cancelPath,
+        ApplicationEventPublisher events
+    ) {
         this.restTemplate = restTemplate;
         this.url = baseUrl + path;
+        this.cancelUrlTemplate = baseUrl + cancelPath;
         this.events = events;
     }
 
@@ -55,6 +65,28 @@ public abstract class AbstractRemoteJobTypeExecutionHandler implements JobTypeEx
         } catch (Exception e) {
             log.error("Failed to hand job {} off (job type {})", job.getId(), job.getJobType(), e);
             events.publishEvent(new JobCompletedEvent(job.getId(), false));
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Best-effort: the target service may have already finished the job, may not honor cancellation for this job type, or may simply be
+     * unreachable. Any of those are logged and swallowed rather than propagated — {@code job} is already {@link com.ecc.job.model.JobStatus#CANCELLED}
+     * locally either way, and there's no local state left to roll back.
+     */
+    @Async
+    @Override
+    public void cancel(Job job) {
+        try {
+            restTemplate.postForEntity(cancelUrlTemplate, null, Void.class, job.getId());
+        } catch (Exception e) {
+            log.warn(
+                "Failed to notify downstream service that job {} was cancelled (job type {}) — its execution may keep running",
+                job.getId(),
+                job.getJobType(),
+                e
+            );
         }
     }
 }

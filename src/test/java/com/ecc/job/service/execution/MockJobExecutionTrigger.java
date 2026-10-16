@@ -3,6 +3,9 @@ package com.ecc.job.service.execution;
 import com.ecc.job.model.Job;
 import com.ecc.job.model.LogLevel;
 import com.ecc.job.service.log.JobLogService;
+import java.util.Collections;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
@@ -21,6 +24,8 @@ import org.springframework.stereotype.Service;
 @Service
 @Profile("test")
 public class MockJobExecutionTrigger implements JobExecutionTrigger {
+
+    private final Set<Long> cancelledJobIds = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
     private final ApplicationEventPublisher events;
     private final JobLogService jobLogService;
@@ -52,12 +57,36 @@ public class MockJobExecutionTrigger implements JobExecutionTrigger {
         jobLogService.append(job.getId(), LogLevel.INFO, "Job started");
 
         sleep(delayMillis / 2);
+
+        if (cancelledJobIds.remove(job.getId())) {
+            jobLogService.append(job.getId(), LogLevel.INFO, "Job cancelled");
+
+            return;
+        }
+
         jobLogService.append(job.getId(), LogLevel.INFO, "Fetching data...");
 
         sleep(delayMillis / 2);
+
+        if (cancelledJobIds.remove(job.getId())) {
+            jobLogService.append(job.getId(), LogLevel.INFO, "Job cancelled");
+
+            return;
+        }
+
         jobLogService.append(job.getId(), LogLevel.INFO, "Job completed");
 
         events.publishEvent(new JobCompletedEvent(job.getId(), true));
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Marks the job so the in-flight {@link #trigger(Job)} simulation stops at its next checkpoint instead of reporting completion.
+     */
+    @Override
+    public void cancel(Job job) {
+        cancelledJobIds.add(job.getId());
     }
 
     private void sleep(long millis) {

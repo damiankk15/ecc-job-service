@@ -84,9 +84,20 @@ public class JobDispatchService {
     }
 
     /**
+     * Best-effort request to stop the work behind an in-flight job, delegating to whatever {@link JobExecutionTrigger} started it.
+     *
+     * @param job a job just marked {@link JobStatus#CANCELLED}, previously {@link JobStatus#RUNNING}
+     */
+    public void cancelExecution(Job job) {
+        jobExecutionTrigger.cancel(job);
+    }
+
+    /**
      * Records the outcome of a job's execution and re-scans the queue for its job type. If the job was deleted while its execution was still in
      * flight, this logs a warning and returns without failing — there's nothing left to update, and a deleted job was never counted as a blocker for
-     * anything else in the first place.
+     * anything else in the first place. Likewise, if the job is no longer {@link JobStatus#RUNNING} (it was cancelled while this completion was in
+     * flight from the downstream service), the event is ignored so a late success/failure can't clobber the cancellation — {@code cancel} already
+     * re-scans the queue itself, so nothing is lost by skipping that here too.
      *
      * @param event the completion event published by a {@link JobExecutionTrigger}
      */
@@ -101,6 +112,17 @@ public class JobDispatchService {
         }
 
         Job job = maybeJob.get();
+
+        if (job.getJobStatus() != JobStatus.RUNNING) {
+            log.warn(
+                "Job {} completed but is already {} (likely cancelled while its downstream execution was still in flight) — ignoring",
+                event.jobId(),
+                job.getJobStatus()
+            );
+
+            return;
+        }
+
         job.setJobStatus(event.success() ? JobStatus.SUCCEEDED : JobStatus.FAILED);
         job.setFinishedAt(Instants.now());
         jobRepository.save(job);

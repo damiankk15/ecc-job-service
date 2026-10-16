@@ -21,4 +21,14 @@ public interface JobExecutionTrigger {
      * @param job the job to run, already marked {@link com.ecc.job.model.JobStatus#RUNNING}
      */
     void trigger(Job job);
+
+    /**
+     * Best-effort request to stop the work behind {@code job}. Must not block the calling thread. Since the work may be running out of process
+     * (e.g. handed off to a downstream service), there's no guarantee it actually stops — {@code job} is already marked
+     * {@link com.ecc.job.model.JobStatus#CANCELLED} locally regardless of whether this succeeds.
+     *
+     * @param job the job to stop, already marked {@link com.ecc.job.model.JobStatus#CANCELLED}, previously
+     *     {@link com.ecc.job.model.JobStatus#RUNNING}
+     */
+    void cancel(Job job);
 }

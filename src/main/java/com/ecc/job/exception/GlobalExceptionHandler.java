@@ -72,6 +72,30 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Handles a request to sort by a property that isn't a single-valued column.
+     *
+     * @param ex the exception
+     * @return {@code 400 Bad Request} with code {@code "INVALID_REQUEST"}
+     */
+    @ExceptionHandler(InvalidSortException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResponse<Void> handleInvalidSort(InvalidSortException ex) {
+        return ApiResponse.failure("INVALID_REQUEST", ex.getMessage());
+    }
+
+    /**
+     * Handles a {@code filter} parameter that's malformed, names a non-filterable field, or pairs a field with an unsupported operator or value.
+     *
+     * @param ex the exception
+     * @return {@code 400 Bad Request} with code {@code "INVALID_REQUEST"}
+     */
+    @ExceptionHandler(InvalidFilterException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResponse<Void> handleInvalidFilter(InvalidFilterException ex) {
+        return ApiResponse.failure("INVALID_REQUEST", ex.getMessage());
+    }
+
+    /**
      * Handles Bean Validation failures on a {@code @Valid} request body, reporting one {@link ApiError} per invalid field.
      *
      * @param ex the exception

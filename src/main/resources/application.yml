@@ -27,3 +27,4 @@ company:
     base-url: ${COMPANY_SERVICE_BASE_URL:http://localhost:8080}
     company-list-update-path: /internal/companies/list-update
     company-details-update-path: /internal/companies/details-update
+    job-cancel-path: /internal/companies/jobs/{jobId}/cancel

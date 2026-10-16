@@ -35,4 +35,12 @@ public class DelegatingJobExecutionTrigger implements JobExecutionTrigger {
     public void trigger(Job job) {
         handlerFactory.forType(job.getJobType()).trigger(job);
     }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void cancel(Job job) {
+        handlerFactory.forType(job.getJobType()).cancel(job);
+    }
 }

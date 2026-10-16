@@ -1,12 +1,13 @@
 package com.ecc.job.service;
 
 import com.ecc.job.dto.CreateJobRequest;
+import com.ecc.job.dto.FilterCriteria;
+import com.ecc.job.exception.InvalidFilterException;
 import com.ecc.job.exception.InvalidJobStateException;
 import com.ecc.job.exception.ResourceNotFoundException;
 import com.ecc.job.model.Job;
 import com.ecc.job.model.JobStatus;
-import com.ecc.job.model.JobType;
-import java.time.Instant;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -19,30 +20,15 @@ import org.springframework.data.domain.Pageable;
  */
 public interface JobService {
     /**
-     * Lists jobs, optionally filtered by any combination of the given parameters, paged and sorted according to {@code pageable}.
+     * Lists jobs matching every given filter criterion, paged and sorted according to {@code pageable}.
      *
-     * @param id exact job id to match
-     * @param jobType exact job type to match
-     * @param scope a single scope value the job's scope list must contain
-     * @param createdAt exact creation instant to match
-     * @param startedAt exact start instant to match
-     * @param finishedAt exact finish instant to match
-     * @param jobStatus exact job status to match
-     * @param triggeredBy exact triggering user to match
+     * @param filters the filter conditions to apply; an empty list means "don't filter at all"
      * @param pageable page number, size, and sort order
      * @return the matching jobs
+     * @throws InvalidFilterException if any criterion names a field that isn't filterable, pairs a field with an operator it doesn't support, or
+     *     gives a value that doesn't match what the operator expects
      */
-    Page<Job> list(
-        Long id,
-        JobType jobType,
-        String scope,
-        Instant createdAt,
-        Instant startedAt,
-        Instant finishedAt,
-        JobStatus jobStatus,
-        String triggeredBy,
-        Pageable pageable
-    );
+    Page<Job> list(List<FilterCriteria> filters, Pageable pageable);
 
     /**
      * Fetches a single job by id.

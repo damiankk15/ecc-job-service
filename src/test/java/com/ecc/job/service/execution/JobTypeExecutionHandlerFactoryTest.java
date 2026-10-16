@@ -58,5 +58,8 @@ class JobTypeExecutionHandlerFactoryTest {
 
         @Override
         public void trigger(Job job) {}
+
+        @Override
+        public void cancel(Job job) {}
     }
 }

@@ -1,15 +1,15 @@
 package com.ecc.job.service;
 
 import com.ecc.job.dto.CreateJobRequest;
+import com.ecc.job.dto.FilterCriteria;
 import com.ecc.job.exception.InvalidJobStateException;
 import com.ecc.job.exception.ResourceNotFoundException;
 import com.ecc.job.model.Job;
 import com.ecc.job.model.JobStatus;
-import com.ecc.job.model.JobType;
 import com.ecc.job.repository.JobRepository;
 import com.ecc.job.repository.JobSpecifications;
 import com.ecc.job.util.Instants;
-import java.time.Instant;
+import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -30,6 +30,7 @@ public class JobServiceImpl implements JobService {
     private final JobRepository jobRepository;
     private final JobDispatchService jobDispatchService;
     private final ApplicationEventPublisher events;
+    private final ScopeFilterResolver scopeFilterResolver;
 
     /**
      * Creates a new service backed by the given repository and dispatcher.
@@ -37,32 +38,25 @@ public class JobServiceImpl implements JobService {
      * @param jobRepository the repository used to persist and query jobs
      * @param jobDispatchService decides whether a job runs immediately or queues, and starts its execution
      * @param events used to publish {@link JobTerminatedEvent} when a job is cancelled or deleted
+     * @param scopeFilterResolver resolves fuzzy scope filter terms to exchange/market codes before querying
      */
-    public JobServiceImpl(JobRepository jobRepository, JobDispatchService jobDispatchService, ApplicationEventPublisher events) {
+    public JobServiceImpl(
+            JobRepository jobRepository,
+            JobDispatchService jobDispatchService,
+            ApplicationEventPublisher events,
+            ScopeFilterResolver scopeFilterResolver) {
         this.jobRepository = jobRepository;
         this.jobDispatchService = jobDispatchService;
         this.events = events;
+        this.scopeFilterResolver = scopeFilterResolver;
     }
 
     /**
      * {@inheritDoc}
      */
     @Override
-    public Page<Job> list(
-        Long id,
-        JobType jobType,
-        String scope,
-        Instant createdAt,
-        Instant startedAt,
-        Instant finishedAt,
-        JobStatus jobStatus,
-        String triggeredBy,
-        Pageable pageable
-    ) {
-        return jobRepository.findAll(
-            JobSpecifications.filter(id, jobType, scope, createdAt, startedAt, finishedAt, jobStatus, triggeredBy),
-            pageable
-        );
+    public Page<Job> list(List<FilterCriteria> filters, Pageable pageable) {
+        return jobRepository.findAll(JobSpecifications.filter(scopeFilterResolver.resolve(filters)), pageable);
     }
 
     /**
@@ -102,9 +96,11 @@ public class JobServiceImpl implements JobService {
         Job cancelled = jobRepository.save(job);
         events.publishEvent(new JobTerminatedEvent(cancelled.getId()));
 
-        if (previousStatus == JobStatus.QUEUED) {
-            jobDispatchService.dispatchQueuedJobs(cancelled.getJobType());
+        if (previousStatus == JobStatus.RUNNING) {
+            jobDispatchService.cancelExecution(cancelled);
         }
+
+        jobDispatchService.dispatchQueuedJobs(cancelled.getJobType());
 
         return cancelled;
     }

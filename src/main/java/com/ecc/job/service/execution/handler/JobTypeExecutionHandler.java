@@ -28,4 +28,12 @@ public interface JobTypeExecutionHandler {
      *     {@link #supports()}
      */
     void trigger(Job job);
+
+    /**
+     * Best-effort request to stop the work behind {@code job}. Must not block the calling thread.
+     *
+     * @param job the job to stop, already marked {@link com.ecc.job.model.JobStatus#CANCELLED}; {@code job.getJobType()} always equals
+     *     {@link #supports()}
+     */
+    void cancel(Job job);
 }
