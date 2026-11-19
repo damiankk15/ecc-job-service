@@ -8,13 +8,16 @@ import com.ecc.job.repository.JobLogRepository;
 import com.ecc.job.service.JobService;
 import com.ecc.job.service.JobTerminatedEvent;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.MediaType;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tools.jackson.databind.ObjectMapper;
@@ -33,6 +36,8 @@ public class JobLogStreamRegistry {
     private static final Logger log = LoggerFactory.getLogger(JobLogStreamRegistry.class);
     private static final String LOG_EVENT = "log";
     private static final String COMPLETE_EVENT = "complete";
+    private static final String HEARTBEAT_COMMENT = "keepalive";
+    private static final long STREAM_TIMEOUT_MS = Duration.ofHours(1).toMillis();
 
     private final Map<Long, CopyOnWriteArrayList<SseEmitter>> emittersByJobId = new ConcurrentHashMap<>();
 
@@ -57,7 +62,8 @@ public class JobLogStreamRegistry {
     /**
      * Opens a live log stream for {@code jobId}: replays every existing log line, then either closes immediately (if the job has already reached a
      * terminal status) or stays open and receives new lines as they're recorded. The emitter is registered only after the backlog is sent, so a line
-     * recorded concurrently is never missed — at the cost of, rarely, being delivered twice.
+     * recorded concurrently is never missed — at the cost of, rarely, being delivered twice. The stream times out after one hour instead of the servlet
+     * container's default async timeout (30 seconds on Tomcat); a client still watching then reconnects and gets the backlog replayed.
      *
      * @param jobId the job to stream logs for
      * @return an emitter the caller returns directly from a controller method
@@ -65,7 +71,7 @@ public class JobLogStreamRegistry {
      */
     public SseEmitter subscribe(long jobId) {
         Job job = jobService.get(jobId);
-        SseEmitter emitter = new SseEmitter();
+        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
 
         for (JobLog jobLog : jobLogRepository.findByJobIdOrderByIdAsc(jobId)) {
             send(emitter, jobLog);
@@ -113,6 +119,20 @@ public class JobLogStreamRegistry {
     }
 
     /**
+     * Sends a {@value #HEARTBEAT_COMMENT} comment to every open log stream every 15 seconds. SSE comments are ignored by clients, but they keep a
+     * stream alive while a job records no lines: the frontend's {@code EventSource} drops a connection that stays silent for too long, as may proxies
+     * in between. A send that fails because the client is gone is logged and swallowed, and the emitter is dropped by its error callback.
+     */
+    @Scheduled(fixedRate = 15, timeUnit = TimeUnit.SECONDS)
+    public void sendHeartbeat() {
+        for (CopyOnWriteArrayList<SseEmitter> emitters : emittersByJobId.values()) {
+            for (SseEmitter emitter : emitters) {
+                heartbeat(emitter);
+            }
+        }
+    }
+
+    /**
      * Registers {@code emitter} to receive live log lines for {@code jobId}, and arranges for it to be dropped from the registry once it completes,
      * times out, or errors out — whichever happens first.
      *
@@ -151,6 +171,20 @@ public class JobLogStreamRegistry {
             emitter.send(SseEmitter.event().name(LOG_EVENT).data(json, MediaType.APPLICATION_JSON));
         } catch (IOException | IllegalStateException e) {
             log.debug("Dropping log stream client that failed to receive a line: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * Sends {@code emitter} a {@value #HEARTBEAT_COMMENT} comment. If the send fails — most likely because the client has already disconnected — the
+     * failure is logged and swallowed, like in {@link #send(SseEmitter, JobLog)}.
+     *
+     * @param emitter the emitter to send to
+     */
+    private void heartbeat(SseEmitter emitter) {
+        try {
+            emitter.send(SseEmitter.event().comment(HEARTBEAT_COMMENT));
+        } catch (IOException | IllegalStateException e) {
+            log.debug("Dropping log stream client that failed to receive a heartbeat: {}", e.getMessage());
         }
     }
 
