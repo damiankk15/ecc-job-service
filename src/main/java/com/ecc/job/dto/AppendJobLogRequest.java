@@ -8,10 +8,10 @@ import jakarta.validation.constraints.NotNull;
 /**
  * Request body for recording a new {@link JobLog} line, posted by whichever downstream service is executing the job.
  *
- * @param level the line's severity
+ * @param logLevel the line's severity
  * @param message the line's text; must not be blank
  * @author Damian Kuras
  * @version 1.0
  * @since 0.0.1-SNAPSHOT
  */
-public record AppendJobLogRequest(@NotNull LogLevel level, @NotBlank String message) {}
+public record AppendJobLogRequest(@NotNull LogLevel logLevel, @NotBlank String message) {}

@@ -1,104 +1,56 @@
 package com.ecc.job.dto;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
-import org.springframework.hateoas.RepresentationModel;
 
 /**
- * Standard envelope wrapping every API response — either the requested {@code data} on success, or one or more {@link ApiError}s on failure.
+ * Generic envelope returned by job-service's endpoints. The {@code status} field indicates the outcome. A successful response carries the payload
+ * in {@code data} and an empty {@code errors} list; a failed response has {@code null} {@code data} and one or more {@link ApiError} entries in
+ * {@code errors}. Use {@link #ok(Object)} and {@link #error(ApiResponseStatus, List)} to create instances that follow this contract. It mirrors
+ * the {@code ApiResponse<T>} type used on the frontend.
  *
- * @param <T> the type of the wrapped payload
+ * @param <T> type of the response payload
+ * @param status outcome of the request
+ * @param data response payload, or {@code null} when {@code status} is not {@link ApiResponseStatus#OK}
+ * @param errors unmodifiable list of errors, never {@code null}; empty when {@code status} is {@link ApiResponseStatus#OK}
  * @author Damian Kuras
  * @version 1.0
  * @since 0.0.1-SNAPSHOT
  */
-@JsonInclude(JsonInclude.Include.NON_NULL)
-public class ApiResponse<T> extends RepresentationModel<ApiResponse<T>> {
-
-    private final ApiStatus status;
-    private final T data;
-    private final List<ApiError> errors;
-
+public record ApiResponse<T>(ApiResponseStatus status, T data, List<ApiError> errors) {
     /**
-     * Creates a new response envelope. Always called through {@link #success(Object)} or one of the {@code failure} factory methods, never directly.
+     * Normalizes {@code errors} to an unmodifiable copy, replacing {@code null} with an empty list, so the response always serializes an array and
+     * cannot be changed through the caller's list.
      *
-     * @param status whether this response is a success or a failure
-     * @param data the payload on success, or {@code null} on failure
-     * @param errors the errors on failure, or an empty list on success
+     * @param status outcome of the request
+     * @param data response payload, or {@code null} when {@code status} is not {@link ApiResponseStatus#OK}
+     * @param errors list of errors, or {@code null} for none
+     * @throws NullPointerException if {@code errors} contains a {@code null} element
      */
-    private ApiResponse(ApiStatus status, T data, List<ApiError> errors) {
-        this.status = status;
-        this.data = data;
-        this.errors = errors;
+    public ApiResponse {
+        errors = errors == null ? List.of() : List.copyOf(errors);
     }
 
     /**
-     * Builds a successful response wrapping the given data.
+     * Creates a successful response wrapping the given payload.
      *
-     * @param data the payload to return
-     * @return an {@code ApiResponse} with status {@link ApiStatus#OK} and no errors
+     * @param <T> type of the response payload
+     * @param data the payload to wrap
+     * @return an {@link ApiResponse} with status {@link ApiResponseStatus#OK}, the given data, and an empty error list
      */
-    public static <T> ApiResponse<T> success(T data) {
-        return new ApiResponse<>(ApiStatus.OK, data, List.of());
+    public static <T> ApiResponse<T> ok(T data) {
+        return new ApiResponse<>(ApiResponseStatus.OK, data, List.of());
     }
 
     /**
-     * Builds a failure response with a single, non-field-specific error.
+     * Creates a failed response with the given status and errors. The arguments are not validated; the caller must pass a non-OK status and at
+     * least one error.
      *
-     * @param code short, machine-readable error type
-     * @param message human-readable description of what went wrong
-     * @return an {@code ApiResponse} with status {@link ApiStatus#ERROR} and one error
+     * @param <T> type of the (absent) response payload
+     * @param status a non-OK status describing the failure
+     * @param errors one or more errors describing what went wrong
+     * @return an {@link ApiResponse} with the given status, {@code null} data, and the provided errors
      */
-    public static <T> ApiResponse<T> failure(String code, String message) {
-        return failure(code, message, null);
-    }
-
-    /**
-     * Builds a failure response with a single error tied to a specific request field.
-     *
-     * @param code short, machine-readable error type
-     * @param message human-readable description of what went wrong
-     * @param field the request field this error relates to, or {@code null} if it isn't field-specific
-     * @return an {@code ApiResponse} with status {@link ApiStatus#ERROR} and one error
-     */
-    public static <T> ApiResponse<T> failure(String code, String message, String field) {
-        return new ApiResponse<>(ApiStatus.ERROR, null, List.of(new ApiError(code, message, field)));
-    }
-
-    /**
-     * Builds a failure response with multiple errors (e.g. several validation failures at once).
-     *
-     * @param errors the errors to report
-     * @return an {@code ApiResponse} with status {@link ApiStatus#ERROR} and the given errors
-     */
-    public static <T> ApiResponse<T> failure(List<ApiError> errors) {
-        return new ApiResponse<>(ApiStatus.ERROR, null, errors);
-    }
-
-    /**
-     * Returns whether this response is a success or a failure.
-     *
-     * @return {@link ApiStatus#OK} on success, or {@link ApiStatus#ERROR} on failure
-     */
-    public ApiStatus getStatus() {
-        return status;
-    }
-
-    /**
-     * Returns the response payload.
-     *
-     * @return the payload on success, or {@code null} on failure
-     */
-    public T getData() {
-        return data;
-    }
-
-    /**
-     * Returns the errors that caused this response to fail.
-     *
-     * @return the errors on failure, or an empty list on success
-     */
-    public List<ApiError> getErrors() {
-        return errors;
+    public static <T> ApiResponse<T> error(ApiResponseStatus status, List<ApiError> errors) {
+        return new ApiResponse<>(status, null, errors);
     }
 }

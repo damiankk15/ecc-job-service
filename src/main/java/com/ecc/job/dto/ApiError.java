@@ -3,9 +3,10 @@ package com.ecc.job.dto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
- * A single error included in an {@link ApiResponse} when a request fails.
+ * Immutable value object representing a single error included in an {@link ApiResponse} when a request fails. The optional {@code field} is present
+ * only for field-level validation failures and is omitted from JSON when {@code null}.
  *
- * @param code short, machine-readable error type (e.g. {@code "NOT_FOUND"}, {@code "INVALID_STATE"}, {@code "VALIDATION_ERROR"})
+ * @param code short, machine-readable error type (e.g. {@code "VALIDATION_ERROR"}, {@code "NOT_FOUND"})
  * @param message human-readable description of what went wrong
  * @param field the request field this error relates to, or {@code null} if it isn't field-specific
  * @author Damian Kuras

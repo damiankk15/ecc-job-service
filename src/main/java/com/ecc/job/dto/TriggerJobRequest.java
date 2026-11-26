@@ -11,4 +11,4 @@ import java.util.List;
  * @version 1.0
  * @since 0.0.1-SNAPSHOT
  */
-public record TriggerJobRunRequest(Long jobId, List<String> scope) {}
+public record TriggerJobRequest(Long jobId, List<String> scope) {}

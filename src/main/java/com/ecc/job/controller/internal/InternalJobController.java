@@ -1,9 +1,8 @@
-package com.ecc.job.controller;
+package com.ecc.job.controller.internal;
 
 import com.ecc.job.dto.JobCompletionRequest;
-import com.ecc.job.service.execution.JobCompletedEvent;
+import com.ecc.job.service.JobService;
 import jakarta.validation.Valid;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,29 +21,29 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/internal/jobs")
 public class InternalJobController {
 
-    private final ApplicationEventPublisher events;
+    private final JobService jobService;
 
     /**
-     * Creates a new controller backed by the given event publisher.
+     * Creates a new controller backed by the given service.
      *
-     * @param events used to publish a {@link JobCompletedEvent}, which {@code JobDispatchService} listens for
+     * @param jobService used to record the job's outcome
      */
-    public InternalJobController(ApplicationEventPublisher events) {
-        this.events = events;
+    public InternalJobController(JobService jobService) {
+        this.jobService = jobService;
     }
 
     /**
-     * Records that a job finished. Doesn't verify the job still exists first — the listener that reacts to this already tolerates a job having been
-     * deleted while it was running, so there's nothing gained by checking twice.
+     * Records that a job finished. The outcome is applied before responding, so a {@code 204} means the job's status is already updated (or the
+     * completion was ignored because the job is no longer running).
      *
      * @param jobId the job id
      * @param request whether the job succeeded
-     * @return {@code 202 Accepted}
+     * @return {@code 204 No Content}, or {@code 404 Not Found} if the job doesn't exist
      */
     @PostMapping("/{jobId}/complete")
     public ResponseEntity<Void> completeJob(@PathVariable long jobId, @Valid @RequestBody JobCompletionRequest request) {
-        events.publishEvent(new JobCompletedEvent(jobId, request.success()));
+        jobService.complete(jobId, request.success());
 
-        return ResponseEntity.accepted().build();
+        return ResponseEntity.noContent().build();
     }
 }

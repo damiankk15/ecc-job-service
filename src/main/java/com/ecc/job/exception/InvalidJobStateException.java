@@ -2,7 +2,7 @@ package com.ecc.job.exception;
 
 /**
  * Thrown when a request would move a job into a state its current status doesn't allow (e.g. cancelling a job that isn't running or queued). Mapped
- * by {@link GlobalExceptionHandler} to {@code 400 Bad Request}.
+ * by {@link GlobalExceptionHandler} to {@code 400 Bad Request} with status {@code INVALID_STATE} and code {@code "INVALID_STATE"}.
  *
  * @author Damian Kuras
  * @version 1.0
