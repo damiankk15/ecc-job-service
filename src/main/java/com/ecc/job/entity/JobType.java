@@ -1,4 +1,4 @@
-package com.ecc.job.model;
+package com.ecc.job.entity;
 
 /**
  * The kind of work a {@link Job} performs.

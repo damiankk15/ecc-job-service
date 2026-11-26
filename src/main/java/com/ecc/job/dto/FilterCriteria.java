@@ -7,7 +7,7 @@ import tools.jackson.databind.JsonNode;
  * {@code value}. Mirrors the frontend grid's filter model item one-to-one so the UI can forward it with no translation beyond serializing the
  * array to JSON.
  *
- * @param field the {@link com.ecc.job.model.Job} property to filter on
+ * @param field the {@link com.ecc.job.entity.Job} property to filter on
  * @param operator the comparison to apply; which operators are valid depends on {@code field}'s type
  * @param value the value to compare against, or {@code null} for an operator that doesn't need one (e.g. {@code isEmpty})
  * @author Damian Kuras

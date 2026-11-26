@@ -1,7 +1,7 @@
 package com.ecc.job.assembler;
 
 import com.ecc.job.controller.JobLogController;
-import com.ecc.job.model.JobLog;
+import com.ecc.job.entity.JobLog;
 import com.ecc.job.model.JobLogModel;
 import org.springframework.hateoas.server.mvc.RepresentationModelAssemblerSupport;
 import org.springframework.stereotype.Component;

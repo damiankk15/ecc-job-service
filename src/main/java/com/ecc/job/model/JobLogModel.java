@@ -1,5 +1,7 @@
 package com.ecc.job.model;
 
+import com.ecc.job.entity.JobLog;
+import com.ecc.job.entity.LogLevel;
 import java.time.Instant;
 import org.springframework.hateoas.RepresentationModel;
 import org.springframework.hateoas.server.core.Relation;
@@ -27,7 +29,7 @@ public class JobLogModel extends RepresentationModel<JobLogModel> {
     public JobLogModel(JobLog jobLog) {
         this.id = jobLog.getId();
         this.createdAt = jobLog.getCreatedAt();
-        this.level = jobLog.getLevel();
+        this.level = jobLog.getLogLevel();
         this.message = jobLog.getMessage();
     }
 

@@ -5,9 +5,9 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 import com.ecc.job.controller.JobController;
 import com.ecc.job.controller.JobLogController;
-import com.ecc.job.model.Job;
+import com.ecc.job.entity.Job;
+import com.ecc.job.entity.JobStatus;
 import com.ecc.job.model.JobModel;
-import com.ecc.job.model.JobStatus;
 import org.springframework.hateoas.server.mvc.RepresentationModelAssemblerSupport;
 import org.springframework.stereotype.Component;
 

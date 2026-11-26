@@ -2,8 +2,8 @@ package com.ecc.job.controller;
 
 import com.ecc.job.assembler.JobLogModelAssembler;
 import com.ecc.job.dto.ApiResponse;
+import com.ecc.job.entity.JobLog;
 import com.ecc.job.exception.ResourceNotFoundException;
-import com.ecc.job.model.JobLog;
 import com.ecc.job.model.JobLogModel;
 import com.ecc.job.service.log.JobLogService;
 import com.ecc.job.service.log.JobLogStreamRegistry;

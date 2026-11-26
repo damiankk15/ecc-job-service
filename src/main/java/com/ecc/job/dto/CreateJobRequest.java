@@ -1,7 +1,7 @@
 package com.ecc.job.dto;
 
-import com.ecc.job.model.Job;
-import com.ecc.job.model.JobType;
+import com.ecc.job.entity.Job;
+import com.ecc.job.entity.JobType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;

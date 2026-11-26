@@ -1,5 +1,8 @@
 package com.ecc.job.model;
 
+import com.ecc.job.entity.Job;
+import com.ecc.job.entity.JobStatus;
+import com.ecc.job.entity.JobType;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.hateoas.RepresentationModel;

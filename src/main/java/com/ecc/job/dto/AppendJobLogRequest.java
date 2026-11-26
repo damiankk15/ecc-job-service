@@ -1,7 +1,7 @@
 package com.ecc.job.dto;
 
-import com.ecc.job.model.JobLog;
-import com.ecc.job.model.LogLevel;
+import com.ecc.job.entity.JobLog;
+import com.ecc.job.entity.LogLevel;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 

@@ -1,4 +1,4 @@
-package com.ecc.job.model;
+package com.ecc.job.entity;
 
 /**
  * The severity of a {@link JobLog} entry.
