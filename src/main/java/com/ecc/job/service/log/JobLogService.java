@@ -1,8 +1,8 @@
 package com.ecc.job.service.log;
 
+import com.ecc.job.entity.JobLog;
+import com.ecc.job.entity.LogLevel;
 import com.ecc.job.exception.ResourceNotFoundException;
-import com.ecc.job.model.JobLog;
-import com.ecc.job.model.LogLevel;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -15,14 +15,14 @@ import org.springframework.data.domain.Pageable;
  */
 public interface JobLogService {
     /**
-     * Records a new log line for a job and publishes a {@link JobLogCreatedEvent} so any open log stream for it is notified. Doesn't verify the job
-     * still exists — called only by execution code that already holds a reference to it, and an orphaned line for a job deleted mid-execution is
-     * harmless.
+     * Records a new log line for a job and publishes a {@link JobLogCreatedEvent} so any open log stream for it is notified. A message longer than
+     * {@link JobLog#MESSAGE_MAX_LENGTH} is truncated to fit rather than rejected, so an oversized line (e.g. one carrying a stack trace) is still kept.
      *
      * @param jobId the id of the job this line belongs to
      * @param level the line's severity
      * @param message the line's text
      * @return the persisted log line
+     * @throws ResourceNotFoundException if no job with that id exists
      */
     JobLog append(long jobId, LogLevel level, String message);
 

@@ -2,8 +2,8 @@ package com.ecc.job.service.execution;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ecc.job.model.Job;
-import com.ecc.job.model.JobType;
+import com.ecc.job.entity.Job;
+import com.ecc.job.entity.JobType;
 import com.ecc.job.service.execution.handler.JobTypeExecutionHandler;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -17,7 +17,7 @@ class DelegatingJobExecutionTriggerTest {
         JobTypeExecutionHandlerFactory handlerFactory = new JobTypeExecutionHandlerFactory(List.of(listHandler, detailsHandler));
         DelegatingJobExecutionTrigger trigger = new DelegatingJobExecutionTrigger(handlerFactory);
 
-        Job job = new Job(1L, JobType.COMPANY_DETAILS_UPDATE, List.of("AAPL"), null, null, null, null, null);
+        Job job = new Job(JobType.COMPANY_DETAILS_UPDATE, List.of("AAPL"), null, null);
         trigger.trigger(job);
 
         assertThat(detailsHandler.triggered).isTrue();
@@ -31,7 +31,7 @@ class DelegatingJobExecutionTriggerTest {
         JobTypeExecutionHandlerFactory handlerFactory = new JobTypeExecutionHandlerFactory(List.of(listHandler, detailsHandler));
         DelegatingJobExecutionTrigger trigger = new DelegatingJobExecutionTrigger(handlerFactory);
 
-        Job job = new Job(1L, JobType.COMPANY_LIST_UPDATE, List.of("AAPL"), null, null, null, null, null);
+        Job job = new Job(JobType.COMPANY_LIST_UPDATE, List.of("AAPL"), null, null);
         trigger.cancel(job);
 
         assertThat(listHandler.cancelled).isTrue();

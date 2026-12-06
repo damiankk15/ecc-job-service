@@ -1,8 +1,8 @@
 package com.ecc.job.service;
 
-import com.ecc.job.model.Job;
-import com.ecc.job.model.JobStatus;
-import com.ecc.job.model.JobType;
+import com.ecc.job.entity.Job;
+import com.ecc.job.entity.JobStatus;
+import com.ecc.job.entity.JobType;
 import com.ecc.job.repository.JobRepository;
 import com.ecc.job.service.execution.JobCompletedEvent;
 import com.ecc.job.service.execution.JobExecutionTrigger;
@@ -123,8 +123,7 @@ public class JobDispatchService {
             return;
         }
 
-        job.setJobStatus(event.success() ? JobStatus.SUCCEEDED : JobStatus.FAILED);
-        job.setFinishedAt(Instants.now());
+        job.finish(event.success(), Instants.now());
         jobRepository.save(job);
         events.publishEvent(new JobTerminatedEvent(job.getId()));
 
@@ -140,10 +139,7 @@ public class JobDispatchService {
      * @return {@code true} if an earlier, active, scope-overlapping job of the same type exists
      */
     private boolean isBlocked(Job candidate) {
-        List<Job> active = jobRepository.findByJobTypeAndJobStatusInOrderByIdAsc(
-            candidate.getJobType(),
-            List.of(JobStatus.RUNNING, JobStatus.QUEUED)
-        );
+        List<Job> active = jobRepository.findByJobTypeAndJobStatusInOrderByIdAsc(candidate.getJobType(), JobStatus.activeStatuses());
 
         return active
             .stream()
@@ -158,8 +154,7 @@ public class JobDispatchService {
      * @param job the job to dispatch
      */
     private void dispatch(Job job) {
-        job.setJobStatus(JobStatus.RUNNING);
-        job.setStartedAt(Instants.now());
+        job.start(Instants.now());
         jobRepository.save(job);
 
         jobExecutionTrigger.trigger(job);

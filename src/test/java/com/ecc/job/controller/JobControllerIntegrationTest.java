@@ -5,11 +5,12 @@ import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ecc.job.dto.CreateJobRequest;
-import com.ecc.job.model.JobType;
+import com.ecc.job.entity.JobType;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -46,6 +47,7 @@ class JobControllerIntegrationTest {
         mockMvc
             .perform(post("/api/jobs").contentType(MediaType.APPLICATION_JSON).content("{not-valid-json"))
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value("VALIDATION_ERROR"))
             .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"));
     }
 
@@ -56,8 +58,19 @@ class JobControllerIntegrationTest {
         mockMvc
             .perform(post("/api/jobs").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value("VALIDATION_ERROR"))
             .andExpect(jsonPath("$.errors[0].code").value("VALIDATION_ERROR"))
             .andExpect(jsonPath("$.errors[0].field").value("scope"));
+    }
+
+    @Test
+    void createJob_withBlankScopeEntry_returnsValidationError() throws Exception {
+        mockMvc
+            .perform(post("/api/jobs").contentType(MediaType.APPLICATION_JSON).content("{\"jobType\":\"COMPANY_LIST_UPDATE\",\"scope\":[\" \"]}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.errors[0].code").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.errors[0].field").value("scope[0]"));
     }
 
     @Test
@@ -146,6 +159,7 @@ class JobControllerIntegrationTest {
         mockMvc
             .perform(get("/api/jobs").param("filter", filter("startedAt", "is", "not-a-date")))
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value("VALIDATION_ERROR"))
             .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"));
     }
 
@@ -154,6 +168,7 @@ class JobControllerIntegrationTest {
         mockMvc
             .perform(get("/api/jobs").param("filter", filter("triggeredBy", "equals", "someone")))
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value("VALIDATION_ERROR"))
             .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"));
     }
 
@@ -162,6 +177,7 @@ class JobControllerIntegrationTest {
         mockMvc
             .perform(get("/api/jobs").param("filter", filter("jobType", "after", "COMPANY_LIST_UPDATE")))
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value("VALIDATION_ERROR"))
             .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"));
     }
 
@@ -170,6 +186,35 @@ class JobControllerIntegrationTest {
         mockMvc
             .perform(get("/api/jobs").param("filter", "{not-valid-json"))
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"))
+            .andExpect(jsonPath("$.errors[0].message").value("Malformed 'filter' parameter: expected a JSON array of criteria"));
+    }
+
+    @Test
+    void getJobs_withNullCriterion_returnsInvalidRequest() throws Exception {
+        mockMvc
+            .perform(get("/api/jobs").param("filter", "[null]"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void getJobs_withCriterionMissingField_returnsInvalidRequest() throws Exception {
+        mockMvc
+            .perform(get("/api/jobs").param("filter", "[{\"operator\":\"equals\",\"value\":1}]"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void getJobs_withCriterionMissingOperator_returnsInvalidRequest() throws Exception {
+        mockMvc
+            .perform(get("/api/jobs").param("filter", "[{\"field\":\"scope\",\"value\":\"x\"}]"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value("VALIDATION_ERROR"))
             .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"));
     }
 
@@ -182,6 +227,7 @@ class JobControllerIntegrationTest {
         mockMvc
             .perform(get("/api/jobs").param("sort", "scope"))
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value("VALIDATION_ERROR"))
             .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"));
     }
 
@@ -199,7 +245,46 @@ class JobControllerIntegrationTest {
         mockMvc
             .perform(post("/api/jobs/{id}/cancel", id))
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value("INVALID_STATE"))
             .andExpect(jsonPath("$.errors[0].code").value("INVALID_STATE"));
+    }
+
+    @Test
+    void getJob_forNonExistentJob_returnsNotFoundError() throws Exception {
+        mockMvc
+            .perform(get("/api/jobs/{id}", 999_999))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.status").value("NOT_FOUND_ERROR"))
+            .andExpect(jsonPath("$.errors[0].code").value("NOT_FOUND"))
+            .andExpect(jsonPath("$.errors[0].message").value("Job with id 999999 not found"));
+    }
+
+    @Test
+    void unknownPath_returnsNotFoundError() throws Exception {
+        mockMvc
+            .perform(get("/api/does-not-exist"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.status").value("NOT_FOUND_ERROR"))
+            .andExpect(jsonPath("$.errors[0].code").value("NOT_FOUND"))
+            .andExpect(jsonPath("$.errors[0].message").value("Resource not found"));
+    }
+
+    @Test
+    void createJob_withUnsupportedMethod_returnsMethodNotAllowed() throws Exception {
+        mockMvc
+            .perform(put("/api/jobs"))
+            .andExpect(status().isMethodNotAllowed())
+            .andExpect(jsonPath("$.status").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void createJob_withUnsupportedContentType_returnsUnsupportedMediaType() throws Exception {
+        mockMvc
+            .perform(post("/api/jobs").contentType(MediaType.TEXT_PLAIN).content("hello"))
+            .andExpect(status().isUnsupportedMediaType())
+            .andExpect(jsonPath("$.status").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"));
     }
 
     @Test

@@ -1,13 +1,13 @@
 package com.ecc.job.service.execution;
 
-import com.ecc.job.model.Job;
+import com.ecc.job.entity.Job;
 import com.ecc.job.service.execution.handler.JobTypeExecutionHandler;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 /**
  * Dispatches each job to whichever {@link JobTypeExecutionHandler} the {@link JobTypeExecutionHandlerFactory} resolves for its
- * {@link com.ecc.job.model.JobType}.
+ * {@link com.ecc.job.entity.JobType}.
  *
  * @author Damian Kuras
  * @version 1.0

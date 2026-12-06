@@ -1,8 +1,8 @@
 package com.ecc.job.service.log;
 
+import com.ecc.job.entity.JobLog;
+import com.ecc.job.entity.LogLevel;
 import com.ecc.job.exception.ResourceNotFoundException;
-import com.ecc.job.model.JobLog;
-import com.ecc.job.model.LogLevel;
 import com.ecc.job.repository.JobLogRepository;
 import com.ecc.job.repository.JobRepository;
 import com.ecc.job.service.JobService;
@@ -32,7 +32,7 @@ public class JobLogServiceImpl implements JobLogService {
      * itself depend on this service to record progress — as the test-only mock trigger does — so depending back on {@code JobService} here would
      * create a circular bean dependency in that case.
      *
-     * @param jobRepository used to confirm a job exists before listing its logs
+     * @param jobRepository used to confirm a job exists before recording or listing its logs
      * @param jobLogRepository the repository used to persist and query log lines
      * @param events used to publish {@link JobLogCreatedEvent} whenever a line is recorded
      */
@@ -47,7 +47,9 @@ public class JobLogServiceImpl implements JobLogService {
      */
     @Override
     public JobLog append(long jobId, LogLevel level, String message) {
-        JobLog saved = jobLogRepository.save(new JobLog(null, jobId, Instants.now(), level, message));
+        requireJobExists(jobId);
+
+        JobLog saved = jobLogRepository.save(new JobLog(jobId, Instants.now(), level, message));
         events.publishEvent(new JobLogCreatedEvent(saved));
 
         return saved;
@@ -58,10 +60,14 @@ public class JobLogServiceImpl implements JobLogService {
      */
     @Override
     public Page<JobLog> list(long jobId, Pageable pageable) {
-        if (!jobRepository.existsById(jobId)) {
-            throw new ResourceNotFoundException("Job with id " + jobId + " not found");
-        }
+        requireJobExists(jobId);
 
         return jobLogRepository.findByJobId(jobId, pageable);
+    }
+
+    private void requireJobExists(long jobId) {
+        if (!jobRepository.existsById(jobId)) {
+            throw ResourceNotFoundException.forJob(jobId);
+        }
     }
 }

@@ -1,6 +1,5 @@
-package com.ecc.job.service;
+package com.ecc.job.service.scope;
 
-import com.ecc.job.client.CompanyCatalogClient;
 import com.ecc.job.dto.FilterCriteria;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,11 +14,11 @@ public class ScopeFilterResolver {
     private static final Set<String> POSITIVE_FUZZY = Set.of("equals", "contains", "startsWith", "endsWith");
     private static final Set<String> NEGATIVE_FUZZY = Set.of("doesNotEqual", "doesNotContain");
 
-    private final CompanyCatalogClient companyCatalogClient;
+    private final ScopeCodeClient scopeCodeClient;
     private final ObjectMapper objectMapper;
 
-    public ScopeFilterResolver(CompanyCatalogClient companyCatalogClient, ObjectMapper objectMapper) {
-        this.companyCatalogClient = companyCatalogClient;
+    public ScopeFilterResolver(ScopeCodeClient scopeCodeClient, ObjectMapper objectMapper) {
+        this.scopeCodeClient = scopeCodeClient;
         this.objectMapper = objectMapper;
     }
 
@@ -54,7 +53,7 @@ public class ScopeFilterResolver {
             default -> operator;
         };
 
-        Set<String> codes = companyCatalogClient.resolveScopeCodes(resolveOperator, value);
+        Set<String> codes = scopeCodeClient.resolveScopeCodes(resolveOperator, value);
 
         if (codes.isEmpty()) {
             return List.of(criterion);

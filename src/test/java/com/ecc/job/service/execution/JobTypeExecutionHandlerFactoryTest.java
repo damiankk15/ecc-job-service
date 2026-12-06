@@ -3,8 +3,8 @@ package com.ecc.job.service.execution;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.ecc.job.model.Job;
-import com.ecc.job.model.JobType;
+import com.ecc.job.entity.Job;
+import com.ecc.job.entity.JobType;
 import com.ecc.job.service.execution.handler.JobTypeExecutionHandler;
 import java.util.List;
 import org.junit.jupiter.api.Test;

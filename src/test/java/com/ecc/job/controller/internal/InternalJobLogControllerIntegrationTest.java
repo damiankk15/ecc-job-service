@@ -1,4 +1,4 @@
-package com.ecc.job.controller;
+package com.ecc.job.controller.internal;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -9,8 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.ecc.job.dto.AppendJobLogRequest;
 import com.ecc.job.dto.CreateJobRequest;
-import com.ecc.job.model.JobType;
-import com.ecc.job.model.LogLevel;
+import com.ecc.job.entity.JobType;
+import com.ecc.job.entity.LogLevel;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

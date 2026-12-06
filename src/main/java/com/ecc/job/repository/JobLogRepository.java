@@ -1,11 +1,15 @@
 package com.ecc.job.repository;
 
-import com.ecc.job.model.JobLog;
+import com.ecc.job.entity.JobLog;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+///////////////
 /**
  * Spring Data repository for {@link JobLog}s.
  *
@@ -30,4 +34,13 @@ public interface JobLogRepository extends JpaRepository<JobLog, Long> {
      * @return the matching log lines ordered by {@code id} ascending
      */
     List<JobLog> findByJobIdOrderByIdAsc(Long jobId);
+
+    /**
+     * Deletes every log line for the given job in a single statement. Must run inside a transaction.
+     *
+     * @param jobId the job id to match
+     */
+    @Modifying
+    @Query("delete from JobLog l where l.jobId = :jobId")
+    void deleteByJobId(@Param("jobId") Long jobId);
 }

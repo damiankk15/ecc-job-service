@@ -1,4 +1,4 @@
-package com.ecc.job.controller;
+package com.ecc.job.controller.internal;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ecc.job.dto.CreateJobRequest;
-import com.ecc.job.model.JobType;
+import com.ecc.job.entity.JobType;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,16 +32,16 @@ class InternalJobControllerIntegrationTest {
 
         mockMvc
             .perform(post("/internal/jobs/{jobId}/complete", id).contentType(MediaType.APPLICATION_JSON).content("{\"success\": false}"))
-            .andExpect(status().isAccepted());
+            .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/api/jobs/{id}", id)).andExpect(jsonPath("$.data.jobStatus").value("FAILED"));
     }
 
     @Test
-    void completeJob_forNonExistentJob_isAcceptedAsNoOp() throws Exception {
+    void completeJob_forNonExistentJob_returnsNotFound() throws Exception {
         mockMvc
             .perform(post("/internal/jobs/{jobId}/complete", 999_999).contentType(MediaType.APPLICATION_JSON).content("{\"success\": true}"))
-            .andExpect(status().isAccepted());
+            .andExpect(status().isNotFound());
     }
 
     @Test

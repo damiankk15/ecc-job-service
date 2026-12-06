@@ -1,7 +1,7 @@
 package com.ecc.job.service.execution.handler;
 
-import com.ecc.job.dto.TriggerJobRunRequest;
-import com.ecc.job.model.Job;
+import com.ecc.job.dto.TriggerJobRequest;
+import com.ecc.job.entity.Job;
 import com.ecc.job.service.execution.JobCompletedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,7 +14,7 @@ import org.springframework.web.client.RestTemplate;
  * only hands the work off — the target service responds immediately and reports progress and completion later via its own callbacks into
  * job-service ({@code POST /internal/jobs/{jobId}/logs} and {@code POST /internal/jobs/{jobId}/complete}), so this class doesn't publish a
  * completion event on success. It does publish a failed {@link JobCompletedEvent} itself if the handoff call fails outright, since the target
- * service will never learn about a job it was never told to run, and the job would otherwise stay {@link com.ecc.job.model.JobStatus#RUNNING}
+ * service will never learn about a job it was never told to run, and the job would otherwise stay {@link com.ecc.job.entity.JobStatus#RUNNING}
  * forever.
  *
  * @author Damian Kuras
@@ -61,7 +61,7 @@ public abstract class AbstractRemoteJobTypeExecutionHandler implements JobTypeEx
     @Override
     public void trigger(Job job) {
         try {
-            restTemplate.postForEntity(url, new TriggerJobRunRequest(job.getId(), job.getScope()), Void.class);
+            restTemplate.postForEntity(url, new TriggerJobRequest(job.getId(), job.getScope()), Void.class);
         } catch (Exception e) {
             log.error("Failed to hand job {} off (job type {})", job.getId(), job.getJobType(), e);
             events.publishEvent(new JobCompletedEvent(job.getId(), false));
@@ -72,7 +72,7 @@ public abstract class AbstractRemoteJobTypeExecutionHandler implements JobTypeEx
      * {@inheritDoc}
      *
      * <p>Best-effort: the target service may have already finished the job, may not honor cancellation for this job type, or may simply be
-     * unreachable. Any of those are logged and swallowed rather than propagated — {@code job} is already {@link com.ecc.job.model.JobStatus#CANCELLED}
+     * unreachable. Any of those are logged and swallowed rather than propagated — {@code job} is already {@link com.ecc.job.entity.JobStatus#CANCELLED}
      * locally either way, and there's no local state left to roll back.
      */
     @Async

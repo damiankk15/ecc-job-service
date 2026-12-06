@@ -1,6 +1,6 @@
 package com.ecc.job.service.execution.handler;
 
-import com.ecc.job.model.JobType;
+import com.ecc.job.entity.JobType;
 import com.ecc.job.service.execution.JobCompletedEvent;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;

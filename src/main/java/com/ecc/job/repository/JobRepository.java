@@ -1,8 +1,8 @@
 package com.ecc.job.repository;
 
-import com.ecc.job.model.Job;
-import com.ecc.job.model.JobStatus;
-import com.ecc.job.model.JobType;
+import com.ecc.job.entity.Job;
+import com.ecc.job.entity.JobStatus;
+import com.ecc.job.entity.JobType;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;

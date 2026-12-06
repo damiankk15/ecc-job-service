@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ecc.job.dto.CreateJobRequest;
-import com.ecc.job.model.JobType;
+import com.ecc.job.entity.JobType;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,6 +48,35 @@ class JobLogControllerIntegrationTest {
     }
 
     @Test
+    void getJobLogs_pagedWithoutSort_returnsEntriesOldestFirstAcrossPages() throws Exception {
+        long id = createJob(JobType.COMPANY_LIST_UPDATE, List.of("GPW-logs-paged"));
+
+        pollForTerminalStatus(id);
+
+        mockMvc
+            .perform(get("/api/jobs/{jobId}/logs", id).param("size", "2").param("page", "0"))
+            .andExpect(jsonPath("$.data._embedded.items[0].message").value("Job started"))
+            .andExpect(jsonPath("$.data._embedded.items[1].message").value("Fetching data..."))
+            .andExpect(jsonPath("$.data._links.next.href").value(containsString("sort=id,asc")));
+
+        mockMvc
+            .perform(get("/api/jobs/{jobId}/logs", id).param("size", "2").param("page", "1"))
+            .andExpect(jsonPath("$.data._embedded.items.length()").value(1))
+            .andExpect(jsonPath("$.data._embedded.items[0].message").value("Job completed"));
+    }
+
+    @Test
+    void getJobLogs_sortedByUnknownProperty_returnsInvalidRequest() throws Exception {
+        long id = createJob(JobType.COMPANY_LIST_UPDATE, List.of("GPW-logs-bad-sort"));
+
+        mockMvc
+            .perform(get("/api/jobs/{jobId}/logs", id).param("sort", "severity"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].code").value("INVALID_REQUEST"))
+            .andExpect(jsonPath("$.errors[0].message").value("Cannot sort by 'severity'"));
+    }
+
+    @Test
     void getJobLogs_forNonExistentJob_returns404() throws Exception {
         mockMvc.perform(get("/api/jobs/{jobId}/logs", 999_999)).andExpect(status().isNotFound());
     }
@@ -72,6 +101,11 @@ class JobLogControllerIntegrationTest {
     @Test
     void streamJobLogs_forNonExistentJob_returns404() throws Exception {
         mockMvc.perform(get("/api/jobs/{jobId}/logs/stream", 999_999)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void streamJobLogs_forNonExistentJobAcceptingOnlyEventStream_returns404() throws Exception {
+        mockMvc.perform(get("/api/jobs/{jobId}/logs/stream", 999_999).accept(MediaType.TEXT_EVENT_STREAM)).andExpect(status().isNotFound());
     }
 
     private void pollForTerminalStatus(long id) throws Exception {

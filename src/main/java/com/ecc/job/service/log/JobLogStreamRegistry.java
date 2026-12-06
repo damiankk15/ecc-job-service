@@ -1,9 +1,8 @@
 package com.ecc.job.service.log;
 
-import com.ecc.job.model.Job;
-import com.ecc.job.model.JobLog;
+import com.ecc.job.entity.Job;
+import com.ecc.job.entity.JobLog;
 import com.ecc.job.model.JobLogModel;
-import com.ecc.job.model.JobStatus;
 import com.ecc.job.repository.JobLogRepository;
 import com.ecc.job.service.JobService;
 import com.ecc.job.service.JobTerminatedEvent;
@@ -77,7 +76,7 @@ public class JobLogStreamRegistry {
             send(emitter, jobLog);
         }
 
-        if (isTerminal(job.getJobStatus())) {
+        if (!job.getJobStatus().isActive()) {
             complete(emitter);
         } else {
             register(jobId, emitter);
@@ -146,16 +145,6 @@ public class JobLogStreamRegistry {
         emitter.onCompletion(() -> emitters.remove(emitter));
         emitter.onTimeout(() -> emitters.remove(emitter));
         emitter.onError(ex -> emitters.remove(emitter));
-    }
-
-    /**
-     * Returns whether a job status is a terminal one, i.e. one no further lines will be recorded for.
-     *
-     * @param status the status to check
-     * @return {@code true} unless the job is still {@link JobStatus#RUNNING} or {@link JobStatus#QUEUED}
-     */
-    private boolean isTerminal(JobStatus status) {
-        return status != JobStatus.RUNNING && status != JobStatus.QUEUED;
     }
 
     /**

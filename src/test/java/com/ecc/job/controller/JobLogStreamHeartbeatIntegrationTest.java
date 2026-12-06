@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 
 import com.ecc.job.dto.CreateJobRequest;
-import com.ecc.job.model.JobType;
+import com.ecc.job.entity.JobType;
 import com.ecc.job.service.log.JobLogStreamRegistry;
 import java.util.List;
 import org.junit.jupiter.api.Test;

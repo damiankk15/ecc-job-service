@@ -1,7 +1,7 @@
 package com.ecc.job.service.execution;
 
-import com.ecc.job.model.Job;
-import com.ecc.job.model.LogLevel;
+import com.ecc.job.entity.Job;
+import com.ecc.job.entity.LogLevel;
 import com.ecc.job.service.log.JobLogService;
 import java.util.Collections;
 import java.util.Set;

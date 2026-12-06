@@ -1,10 +1,11 @@
 package com.ecc.job.repository;
 
 import com.ecc.job.dto.FilterCriteria;
+import com.ecc.job.entity.Job;
+import com.ecc.job.entity.JobStatus;
+import com.ecc.job.entity.JobType;
 import com.ecc.job.exception.InvalidFilterException;
-import com.ecc.job.model.Job;
-import com.ecc.job.model.JobStatus;
-import com.ecc.job.model.JobType;
+import com.ecc.job.exception.InvalidSortException;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
@@ -14,13 +15,15 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import tools.jackson.databind.JsonNode;
 
 /**
  * Builds the {@link Specification} used by {@link JobRepository} to filter jobs from a {@code getJobs} request's {@code filter} parameter: a list
  * of {@link FilterCriteria}, each matching one {@link Job} property with one operator. Which operators are valid depends on the property's type —
- * see the {@code *Filter} methods below for the operator set each type supports.
+ * see the {@code *Filter} methods below for the operator set each type supports. Also decides which properties a job list can be sorted by.
  *
  * @author Damian Kuras
  * @version 1.0
@@ -30,10 +33,36 @@ public final class JobSpecifications {
 
     private static final char LIKE_ESCAPE = '\\';
 
+    // Every Job field except scope — a one-to-many collection, which sorting can't meaningfully order by and which would silently corrupt
+    // pagination (a multi-value job's row fans out across a join, so a page can end up missing jobs or reporting a wrong totalElements).
+    private static final Set<String> SORTABLE_PROPERTIES = Set.of(
+        "id",
+        "jobType",
+        "createdAt",
+        "startedAt",
+        "finishedAt",
+        "jobStatus",
+        "triggeredBy"
+    );
+
     /**
      * Not instantiable — every member is static.
      */
     private JobSpecifications() {}
+
+    /**
+     * Rejects a sort on any property other than one of {@link #SORTABLE_PROPERTIES}.
+     *
+     * @param sort the requested sort order
+     * @throws InvalidSortException if {@code sort} references a property outside {@link #SORTABLE_PROPERTIES}
+     */
+    public static void requireSortable(Sort sort) {
+        for (Sort.Order order : sort) {
+            if (!SORTABLE_PROPERTIES.contains(order.getProperty())) {
+                throw new InvalidSortException("Cannot sort by '" + order.getProperty() + "'");
+            }
+        }
+    }
 
     /**
      * Combines one condition per criterion with {@code AND} into a single {@link Specification}. An empty list means "don't filter at all".
@@ -258,7 +287,8 @@ public final class JobSpecifications {
             return Long.parseLong(asString(criterion));
         } catch (NumberFormatException e) {
             throw new InvalidFilterException(
-                "Operator '" + criterion.operator() + "' on '" + criterion.field() + "' requires a numeric value"
+                "Operator '" + criterion.operator() + "' on '" + criterion.field() + "' requires a numeric value",
+                e
             );
         }
     }
@@ -275,7 +305,8 @@ public final class JobSpecifications {
             return Instant.parse(asString(criterion));
         } catch (DateTimeParseException e) {
             throw new InvalidFilterException(
-                "Operator '" + criterion.operator() + "' on '" + criterion.field() + "' requires an ISO-8601 instant value"
+                "Operator '" + criterion.operator() + "' on '" + criterion.field() + "' requires an ISO-8601 instant value",
+                e
             );
         }
     }
@@ -296,7 +327,8 @@ public final class JobSpecifications {
             return Enum.valueOf(type, text);
         } catch (IllegalArgumentException e) {
             throw new InvalidFilterException(
-                "Operator '" + criterion.operator() + "' on '" + criterion.field() + "' has an invalid value '" + text + "'"
+                "Operator '" + criterion.operator() + "' on '" + criterion.field() + "' has an invalid value '" + text + "'",
+                e
             );
         }
     }
@@ -338,7 +370,8 @@ public final class JobSpecifications {
                 values.add(Long.parseLong(element));
             } catch (NumberFormatException e) {
                 throw new InvalidFilterException(
-                    "Operator '" + criterion.operator() + "' on '" + criterion.field() + "' requires numeric values"
+                    "Operator '" + criterion.operator() + "' on '" + criterion.field() + "' requires numeric values",
+                    e
                 );
             }
         }
@@ -363,7 +396,8 @@ public final class JobSpecifications {
                 values.add(Enum.valueOf(type, element));
             } catch (IllegalArgumentException e) {
                 throw new InvalidFilterException(
-                    "Operator '" + criterion.operator() + "' on '" + criterion.field() + "' has an invalid value '" + element + "'"
+                    "Operator '" + criterion.operator() + "' on '" + criterion.field() + "' has an invalid value '" + element + "'",
+                    e
                 );
             }
         }

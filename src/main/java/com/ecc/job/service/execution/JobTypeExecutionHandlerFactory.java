@@ -1,6 +1,6 @@
 package com.ecc.job.service.execution;
 
-import com.ecc.job.model.JobType;
+import com.ecc.job.entity.JobType;
 import com.ecc.job.service.execution.handler.JobTypeExecutionHandler;
 import java.util.EnumMap;
 import java.util.List;

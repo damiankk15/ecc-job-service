@@ -1,4 +1,4 @@
-package com.ecc.job.client;
+package com.ecc.job.service.scope;
 
 import java.net.URI;
 import java.util.LinkedHashSet;
@@ -15,15 +15,15 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 @Component
-public class CompanyCatalogClient {
+public class ScopeCodeClient {
 
-    private static final Logger log = LoggerFactory.getLogger(CompanyCatalogClient.class);
+    private static final Logger log = LoggerFactory.getLogger(ScopeCodeClient.class);
 
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
     private final String baseUrl;
 
-    public CompanyCatalogClient(
+    public ScopeCodeClient(
             RestTemplate restTemplate,
             ObjectMapper objectMapper,
             @Value("${company.service.base-url}") String baseUrl) {

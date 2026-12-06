@@ -2,11 +2,12 @@ package com.ecc.job.service;
 
 import com.ecc.job.dto.CreateJobRequest;
 import com.ecc.job.dto.FilterCriteria;
+import com.ecc.job.entity.Job;
+import com.ecc.job.entity.JobStatus;
 import com.ecc.job.exception.InvalidFilterException;
 import com.ecc.job.exception.InvalidJobStateException;
+import com.ecc.job.exception.InvalidSortException;
 import com.ecc.job.exception.ResourceNotFoundException;
-import com.ecc.job.model.Job;
-import com.ecc.job.model.JobStatus;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -25,6 +26,7 @@ public interface JobService {
      * @param filters the filter conditions to apply; an empty list means "don't filter at all"
      * @param pageable page number, size, and sort order
      * @return the matching jobs
+     * @throws InvalidSortException if {@code pageable} sorts by a property that isn't sortable
      * @throws InvalidFilterException if any criterion names a field that isn't filterable, pairs a field with an operator it doesn't support, or
      *     gives a value that doesn't match what the operator expects
      */
@@ -59,7 +61,18 @@ public interface JobService {
     Job cancel(long id);
 
     /**
-     * Deletes a job.
+     * Records that the downstream service executing a job finished it, moving the job to {@link JobStatus#SUCCEEDED} or {@link JobStatus#FAILED}
+     * and re-scanning the queue for its job type. A completion for a job that's no longer {@link JobStatus#RUNNING} (e.g. cancelled meanwhile) is
+     * ignored.
+     *
+     * @param id the job id
+     * @param success whether the job succeeded
+     * @throws ResourceNotFoundException if no job with that id exists
+     */
+    void complete(long id, boolean success);
+
+    /**
+     * Deletes a job together with all of its log lines.
      *
      * @param id the job id
      * @throws ResourceNotFoundException if no job with that id exists

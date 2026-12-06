@@ -1,7 +1,7 @@
 package com.ecc.job.service.execution.handler;
 
-import com.ecc.job.model.Job;
-import com.ecc.job.model.JobType;
+import com.ecc.job.entity.Job;
+import com.ecc.job.entity.JobType;
 import com.ecc.job.service.execution.DelegatingJobExecutionTrigger;
 
 /**
@@ -24,7 +24,7 @@ public interface JobTypeExecutionHandler {
      * Starts the work for {@code job}. Must not block the calling thread for the duration of that work — implementations run (or hand off to) it
      * asynchronously.
      *
-     * @param job the job to run, already marked {@link com.ecc.job.model.JobStatus#RUNNING}; {@code job.getJobType()} always equals
+     * @param job the job to run, already marked {@link com.ecc.job.entity.JobStatus#RUNNING}; {@code job.getJobType()} always equals
      *     {@link #supports()}
      */
     void trigger(Job job);
@@ -32,7 +32,7 @@ public interface JobTypeExecutionHandler {
     /**
      * Best-effort request to stop the work behind {@code job}. Must not block the calling thread.
      *
-     * @param job the job to stop, already marked {@link com.ecc.job.model.JobStatus#CANCELLED}; {@code job.getJobType()} always equals
+     * @param job the job to stop, already marked {@link com.ecc.job.entity.JobStatus#CANCELLED}; {@code job.getJobType()} always equals
      *     {@link #supports()}
      */
     void cancel(Job job);
