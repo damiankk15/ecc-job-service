@@ -13,3 +13,11 @@ spring:
 job:
   execution:
     mock-delay-ms: 100
+
+# Replaces the main application.yml in tests, so it needs every property the beans read; tests never call the company-service.
+company:
+  service:
+    base-url: http://localhost:0
+    company-list-update-path: /internal/companies/list-update
+    company-details-update-path: /internal/companies/details-update
+    job-cancel-path: /internal/companies/jobs/{jobId}/cancel
