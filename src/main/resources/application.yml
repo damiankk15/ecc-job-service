@@ -15,12 +15,17 @@ spring:
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
-      ddl-auto: create
+      ddl-auto: update
     open-in-view: false
     properties:
       hibernate:
         # Loads the scope collections of a page of jobs in one query instead of one per job
         default_batch_fetch_size: 50
+  servlet:
+    multipart:
+      # a stooq daily export of a long history is a few MB; a run takes one file per scope entry
+      max-file-size: 20MB
+      max-request-size: 200MB
   http:
     clients:
       connect-timeout: 5s
@@ -37,6 +42,9 @@ spring:
 job:
   execution:
     mock-delay-ms: 10000
+  scheduler:
+    # queues the runs of the due cron jobs at the start of every minute
+    enabled: true
 
 company:
   service:

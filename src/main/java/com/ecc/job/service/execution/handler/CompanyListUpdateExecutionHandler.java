@@ -1,7 +1,7 @@
 package com.ecc.job.service.execution.handler;
 
 import com.ecc.job.entity.JobType;
-import com.ecc.job.service.execution.JobCompletedEvent;
+import com.ecc.job.service.execution.RunCompletedEvent;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
@@ -25,8 +25,8 @@ public class CompanyListUpdateExecutionHandler extends AbstractRemoteJobTypeExec
      * @param restTemplate the shared client to POST with
      * @param baseUrl companies-service's base URL
      * @param path companies-service's endpoint for starting a company-list-update job
-     * @param cancelPath companies-service's endpoint for cancelling an in-flight job
-     * @param events used to publish a failed {@link JobCompletedEvent} if the handoff call itself fails
+     * @param cancelPath companies-service's endpoint for cancelling an in-flight run
+     * @param events used to publish a failed {@link RunCompletedEvent} if the handoff call itself fails
      */
     public CompanyListUpdateExecutionHandler(
         RestTemplate restTemplate,

@@ -1,12 +1,12 @@
 package com.ecc.job.service.execution;
 
-import com.ecc.job.entity.Job;
+import com.ecc.job.entity.JobRun;
 import com.ecc.job.service.execution.handler.JobTypeExecutionHandler;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 /**
- * Dispatches each job to whichever {@link JobTypeExecutionHandler} the {@link JobTypeExecutionHandlerFactory} resolves for its
+ * Dispatches each run to whichever {@link JobTypeExecutionHandler} the {@link JobTypeExecutionHandlerFactory} resolves for its
  * {@link com.ecc.job.entity.JobType}.
  *
  * @author Damian Kuras
@@ -22,7 +22,7 @@ public class DelegatingJobExecutionTrigger implements JobExecutionTrigger {
     /**
      * Creates a new trigger backed by the given handler factory.
      *
-     * @param handlerFactory resolves which handler should run a given job
+     * @param handlerFactory resolves which handler executes a given run
      */
     public DelegatingJobExecutionTrigger(JobTypeExecutionHandlerFactory handlerFactory) {
         this.handlerFactory = handlerFactory;
@@ -32,15 +32,15 @@ public class DelegatingJobExecutionTrigger implements JobExecutionTrigger {
      * {@inheritDoc}
      */
     @Override
-    public void trigger(Job job) {
-        handlerFactory.forType(job.getJobType()).trigger(job);
+    public void trigger(JobRun run) {
+        handlerFactory.forType(run.getJobType()).trigger(run);
     }
 
     /**
      * {@inheritDoc}
      */
     @Override
-    public void cancel(Job job) {
-        handlerFactory.forType(job.getJobType()).cancel(job);
+    public void cancel(JobRun run) {
+        handlerFactory.forType(run.getJobType()).cancel(run);
     }
 }

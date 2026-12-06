@@ -3,9 +3,9 @@ package com.ecc.job.dto;
 import jakarta.validation.constraints.NotNull;
 
 /**
- * Request body for reporting that a {@link com.ecc.job.entity.Job} finished, posted by whichever downstream service was executing it.
+ * Request body for reporting that a {@link com.ecc.job.entity.JobRun} finished, posted by whichever downstream service was executing it.
  *
- * @param success whether the job succeeded
+ * @param success whether the run succeeded
  * @author Damian Kuras
  * @version 1.0
  * @since 0.0.1-SNAPSHOT

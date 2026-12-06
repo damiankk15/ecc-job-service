@@ -27,16 +27,21 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
- * REST controller exposing a job's execution log, returned as HAL+JSON wrapped in {@link ApiResponse} and as a live event stream.
+ * REST controller exposing a run's log, returned as HAL+JSON wrapped in {@link ApiResponse} and as a live event stream.
  *
  * @author Damian Kuras
  * @version 1.0
  * @since 0.0.1-SNAPSHOT
  */
-@Tag(name = "Job Log API", description = "Read a job's execution log, paged or as a live stream")
+@Tag(name = "Job Run Log API", description = "Read the log of a run, paged or as a live stream")
 @RestController
-@RequestMapping("/api/jobs/{jobId}/logs")
+@RequestMapping("/api/job-runs/{runId}/logs")
 public class JobLogController {
+
+    /**
+     * Log lines per page when the request does not say: a whole run's log in one page in most cases.
+     */
+    public static final int DEFAULT_PAGE_SIZE = 1000;
 
     private final JobLogService jobLogService;
     private final JobLogModelAssembler jobLogModelAssembler;
@@ -46,10 +51,10 @@ public class JobLogController {
     /**
      * Creates a new controller backed by the given service, HATEOAS assemblers, and stream registry.
      *
-     * @param jobLogService the service used to query a job's log lines
+     * @param jobLogService the service used to query the log lines of a run
      * @param jobLogModelAssembler converts a {@link JobLog} to a {@link JobLogModel} with links
      * @param pagedResourcesAssembler converts a {@link Page} of log lines to a HATEOAS {@link PagedModel}
-     * @param jobLogStreamRegistry opens live log streams for a job
+     * @param jobLogStreamRegistry opens live log streams for a run
      */
     public JobLogController(
         JobLogService jobLogService,
@@ -64,17 +69,17 @@ public class JobLogController {
     }
 
     /**
-     * Lists a job's log lines, paged according to {@code pageable}. Lines come oldest first (by {@code id}) unless {@code pageable} asks for another
+     * Lists the log lines of a run, paged according to {@code pageable}. Lines come oldest first (by {@code id}) unless {@code pageable} asks for another
      * sort, so that consecutive pages never overlap or skip a line.
      *
-     * @param jobId the job id
-     * @param pageable page number, size, and sort order; defaults to sorting by {@code id} ascending
-     * @return {@code 200 OK} with the job's log lines as a HATEOAS page, {@code 404 Not Found} if the job doesn't exist, or {@code 400 Bad Request}
+     * @param runId the run id
+     * @param pageable page number, size, and sort order; defaults to 1000 lines sorted by {@code id} ascending
+     * @return {@code 200 OK} with the run's log lines as a HATEOAS page, {@code 404 Not Found} if the run doesn't exist, or {@code 400 Bad Request}
      *     if {@code pageable} sorts by a property a log line doesn't have
      */
     @Operation(
-        summary = "Lists a job's log lines",
-        description = "Returns a page of the job's log lines, oldest first unless another sort is requested. Follow the page's next link to load " +
+        summary = "Lists the log lines of a run",
+        description = "Returns a page of the run's log lines, oldest first unless another sort is requested. Follow the page's next link to load " +
             "the rest of the log.",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -92,15 +97,15 @@ public class JobLogController {
                                   "data": {
                                     "_embedded": {
                                       "items": [
-                                        { "createdAt": "2026-11-21T10:00:00Z", "id": 1, "level": "INFO", "message": "Job started" },
+                                        { "createdAt": "2026-11-21T10:00:00Z", "id": 1, "level": "INFO", "message": "Run started" },
                                         { "createdAt": "2026-11-21T10:00:05Z", "id": 2, "level": "INFO", "message": "Fetching data..." }
                                       ]
                                     },
                                     "_links": {
-                                      "first": { "href": "https://ecc-api.local/api/jobs/1/logs?page=0&size=2&sort=id,asc" },
-                                      "self": { "href": "https://ecc-api.local/api/jobs/1/logs?page=0&size=2&sort=id,asc" },
-                                      "next": { "href": "https://ecc-api.local/api/jobs/1/logs?page=1&size=2&sort=id,asc" },
-                                      "last": { "href": "https://ecc-api.local/api/jobs/1/logs?page=1&size=2&sort=id,asc" }
+                                      "first": { "href": "https://ecc-api.local/api/job-runs/1/logs?page=0&size=2&sort=id,asc" },
+                                      "self": { "href": "https://ecc-api.local/api/job-runs/1/logs?page=0&size=2&sort=id,asc" },
+                                      "next": { "href": "https://ecc-api.local/api/job-runs/1/logs?page=1&size=2&sort=id,asc" },
+                                      "last": { "href": "https://ecc-api.local/api/job-runs/1/logs?page=1&size=2&sort=id,asc" }
                                     },
                                     "page": { "number": 0, "size": 2, "totalElements": 3, "totalPages": 2 }
                                   },
@@ -146,7 +151,7 @@ public class JobLogController {
                                 name = "Example response",
                                 value = """
                                 {
-                                  "errors": [{ "code": "NOT_FOUND", "message": "Job with id 1 not found" }],
+                                  "errors": [{ "code": "NOT_FOUND", "message": "Run with id 1 not found" }],
                                   "status": "NOT_FOUND_ERROR"
                                 }
                                 """
@@ -158,28 +163,28 @@ public class JobLogController {
         }
     )
     @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
-    public ResponseEntity<ApiResponse<PagedModel<JobLogModel>>> getJobLogs(
-        @PathVariable long jobId,
-        @PageableDefault(sort = "id") Pageable pageable
+    public ResponseEntity<ApiResponse<PagedModel<JobLogModel>>> getRunLogs(
+        @PathVariable long runId,
+        @PageableDefault(size = DEFAULT_PAGE_SIZE, sort = "id") Pageable pageable
     ) {
-        Page<JobLog> page = jobLogService.list(jobId, pageable);
+        Page<JobLog> page = jobLogService.list(runId, pageable);
 
         return ResponseEntity.ok(ApiResponse.ok(pagedResourcesAssembler.toModel(page, jobLogModelAssembler)));
     }
 
     /**
-     * Opens a live stream of a job's log lines: replays every line recorded so far, then delivers new ones as they're recorded until the job
-     * finishes. An unknown job gets a bodiless {@code 404} rather than going through the exception handler, whose JSON error body can't be written
+     * Opens a live stream of the log lines of a run: replays every line recorded so far, then delivers new ones as they're recorded until the run
+     * finishes. An unknown run gets a bodiless {@code 404} rather than going through the exception handler, whose JSON error body can't be written
      * to a client that only accepts {@code text/event-stream} (and that an {@code EventSource} couldn't read anyway).
      *
-     * @param jobId the job id
+     * @param runId the run id
      * @return {@code 200 OK} with an {@code SseEmitter} streaming {@code log} events (each carrying a {@link JobLogModel}) followed by a final
-     *     {@code complete} event, or a bodiless {@code 404 Not Found} if the job doesn't exist
+     *     {@code complete} event, or a bodiless {@code 404 Not Found} if the run doesn't exist
      */
     @Operation(
-        summary = "Streams a job's log lines live",
+        summary = "Streams the log lines of a run live",
         description = "Opens a server-sent event stream. Every line recorded so far is replayed first as a 'log' event, then new lines are sent as " +
-            "they're recorded. A 'complete' event is sent and the stream closes when the job finishes (immediately, if it already has). A " +
+            "they're recorded. A 'complete' event is sent and the stream closes when the run finishes (immediately, if it already has). A " +
             "keepalive comment is sent every 15 seconds while no lines arrive.",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -193,12 +198,12 @@ public class JobLogController {
                                 name = "Example stream",
                                 value = """
                                 event:log
-                                data:{"createdAt":"2026-11-21T10:00:00Z","id":1,"level":"INFO","message":"Job started"}
+                                data:{"createdAt":"2026-11-21T10:00:00Z","id":1,"level":"INFO","message":"Run started"}
 
                                 :keepalive
 
                                 event:log
-                                data:{"createdAt":"2026-11-21T10:00:20Z","id":2,"level":"INFO","message":"Job completed"}
+                                data:{"createdAt":"2026-11-21T10:00:20Z","id":2,"level":"INFO","message":"Run completed"}
 
                                 event:complete
                                 """
@@ -211,9 +216,9 @@ public class JobLogController {
         }
     )
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public ResponseEntity<SseEmitter> streamJobLogs(@PathVariable long jobId) {
+    public ResponseEntity<SseEmitter> streamRunLogs(@PathVariable long runId) {
         try {
-            return ResponseEntity.ok(jobLogStreamRegistry.subscribe(jobId));
+            return ResponseEntity.ok(jobLogStreamRegistry.subscribe(runId));
         } catch (ResourceNotFoundException e) {
             return ResponseEntity.notFound().build();
         }

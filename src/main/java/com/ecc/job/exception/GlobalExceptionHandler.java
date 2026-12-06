@@ -85,13 +85,25 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Handles a request that would move a job into a state its current status doesn't allow.
+     * Handles a request that breaks a rule of the job type, naming the field the rule is about.
+     *
+     * @param ex the rule that was broken
+     * @return a {@code 400} body with status {@code VALIDATION_ERROR} and the field
+     */
+    @ExceptionHandler(ValidationException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResponse<Void> handleValidationRule(ValidationException ex) {
+        return ApiResponse.error(ApiResponseStatus.VALIDATION_ERROR, List.of(new ApiError("VALIDATION_ERROR", ex.getMessage(), ex.getField())));
+    }
+
+    /**
+     * Handles a request its current state does not allow, e.g. running a job that has an active run or cancelling a finished run.
      *
      * @param ex the exception
-     * @return {@code 400 Bad Request} with status {@link ApiResponseStatus#INVALID_STATE} and code {@code "INVALID_STATE"}
+     * @return {@code 409 Conflict} with status {@link ApiResponseStatus#INVALID_STATE} and code {@code "INVALID_STATE"}
      */
     @ExceptionHandler(InvalidJobStateException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ResponseStatus(HttpStatus.CONFLICT)
     public ApiResponse<Void> handleInvalidJobState(InvalidJobStateException ex) {
         return error(ApiResponseStatus.INVALID_STATE, "INVALID_STATE", ex.getMessage());
     }

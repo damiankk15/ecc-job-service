@@ -28,4 +28,14 @@ public class ResourceNotFoundException extends RuntimeException {
     public static ResourceNotFoundException forJob(long id) {
         return new ResourceNotFoundException("Job with id " + id + " not found");
     }
+
+    /**
+     * Creates a new exception for a run that doesn't exist, so every caller reports a missing run with the same message.
+     *
+     * @param id the id of the missing run
+     * @return a new exception with the message {@code "Run with id <id> not found"}
+     */
+    public static ResourceNotFoundException forRun(long id) {
+        return new ResourceNotFoundException("Run with id " + id + " not found");
+    }
 }

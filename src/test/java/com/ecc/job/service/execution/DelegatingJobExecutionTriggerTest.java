@@ -1,66 +1,56 @@
 package com.ecc.job.service.execution;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-import com.ecc.job.entity.Job;
-import com.ecc.job.entity.JobType;
 import com.ecc.job.service.execution.handler.JobTypeExecutionHandler;
-import java.util.List;
-import org.junit.jupiter.api.Test;
+import com.ecc.job.service.execution.testcase.DelegateTestCase;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ArgumentsSource;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
+@ExtendWith(MockitoExtension.class)
 class DelegatingJobExecutionTriggerTest {
 
-    @Test
-    void trigger_dispatchesToTheHandlerThatSupportsTheJobsType() {
-        RecordingHandler listHandler = new RecordingHandler(JobType.COMPANY_LIST_UPDATE);
-        RecordingHandler detailsHandler = new RecordingHandler(JobType.COMPANY_DETAILS_UPDATE);
-        JobTypeExecutionHandlerFactory handlerFactory = new JobTypeExecutionHandlerFactory(List.of(listHandler, detailsHandler));
-        DelegatingJobExecutionTrigger trigger = new DelegatingJobExecutionTrigger(handlerFactory);
+    @Mock
+    private JobTypeExecutionHandlerFactory handlerFactory;
 
-        Job job = new Job(JobType.COMPANY_DETAILS_UPDATE, List.of("AAPL"), null, null);
-        trigger.trigger(job);
+    @Mock
+    private JobTypeExecutionHandler handler;
 
-        assertThat(detailsHandler.triggered).isTrue();
-        assertThat(listHandler.triggered).isFalse();
+    @InjectMocks
+    private DelegatingJobExecutionTrigger trigger;
+
+    @DisplayName("[trigger] -> Should hand the run to the handler of its job type")
+    @ParameterizedTest(name = "[{index}] -> {argumentSetName}")
+    @ArgumentsSource(DelegateTestCase.ArgumentsProvider.class)
+    void shouldTriggerRunWithHandlerOfItsType(DelegateTestCase testCase) {
+        // given
+        when(handlerFactory.forType(testCase.run().getJobType())).thenReturn(handler);
+
+        // when
+        trigger.trigger(testCase.run());
+
+        // then
+        verify(handler, times(1)).trigger(testCase.run());
     }
 
-    @Test
-    void cancel_dispatchesToTheHandlerThatSupportsTheJobsType() {
-        RecordingHandler listHandler = new RecordingHandler(JobType.COMPANY_LIST_UPDATE);
-        RecordingHandler detailsHandler = new RecordingHandler(JobType.COMPANY_DETAILS_UPDATE);
-        JobTypeExecutionHandlerFactory handlerFactory = new JobTypeExecutionHandlerFactory(List.of(listHandler, detailsHandler));
-        DelegatingJobExecutionTrigger trigger = new DelegatingJobExecutionTrigger(handlerFactory);
+    @DisplayName("[cancel] -> Should tell the handler of its job type that the run was cancelled")
+    @ParameterizedTest(name = "[{index}] -> {argumentSetName}")
+    @ArgumentsSource(DelegateTestCase.ArgumentsProvider.class)
+    void shouldCancelRunWithHandlerOfItsType(DelegateTestCase testCase) {
+        // given
+        when(handlerFactory.forType(testCase.run().getJobType())).thenReturn(handler);
 
-        Job job = new Job(JobType.COMPANY_LIST_UPDATE, List.of("AAPL"), null, null);
-        trigger.cancel(job);
+        // when
+        trigger.cancel(testCase.run());
 
-        assertThat(listHandler.cancelled).isTrue();
-        assertThat(detailsHandler.cancelled).isFalse();
-    }
-
-    private static final class RecordingHandler implements JobTypeExecutionHandler {
-
-        private final JobType jobType;
-        private boolean triggered;
-        private boolean cancelled;
-
-        private RecordingHandler(JobType jobType) {
-            this.jobType = jobType;
-        }
-
-        @Override
-        public JobType supports() {
-            return jobType;
-        }
-
-        @Override
-        public void trigger(Job job) {
-            triggered = true;
-        }
-
-        @Override
-        public void cancel(Job job) {
-            cancelled = true;
-        }
+        // then
+        verify(handler, times(1)).cancel(testCase.run());
     }
 }

@@ -1,19 +1,19 @@
 package com.ecc.job.service;
 
-import com.ecc.job.dto.CreateJobRequest;
 import com.ecc.job.dto.FilterCriteria;
+import com.ecc.job.dto.JobRequest;
 import com.ecc.job.entity.Job;
-import com.ecc.job.entity.JobStatus;
-import com.ecc.job.exception.InvalidFilterException;
+import com.ecc.job.entity.JobRun;
 import com.ecc.job.exception.InvalidJobStateException;
-import com.ecc.job.exception.InvalidSortException;
 import com.ecc.job.exception.ResourceNotFoundException;
+import com.ecc.job.exception.ValidationException;
+import com.ecc.job.service.stooq.UploadedFile;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 /**
- * Creates, queries, and mutates {@link Job}s.
+ * Manages the jobs: what to do and when, and starting their runs on demand.
  *
  * @author Damian Kuras
  * @version 1.0
@@ -21,19 +21,17 @@ import org.springframework.data.domain.Pageable;
  */
 public interface JobService {
     /**
-     * Lists jobs matching every given filter criterion, paged and sorted according to {@code pageable}.
+     * Lists the jobs matching every filter criterion and the quick search.
      *
-     * @param filters the filter conditions to apply; an empty list means "don't filter at all"
+     * @param filters the parsed {@code filter} criteria
+     * @param search the text of the quick search, matched against the name, or {@code null}
      * @param pageable page number, size, and sort order
-     * @return the matching jobs
-     * @throws InvalidSortException if {@code pageable} sorts by a property that isn't sortable
-     * @throws InvalidFilterException if any criterion names a field that isn't filterable, pairs a field with an operator it doesn't support, or
-     *     gives a value that doesn't match what the operator expects
+     * @return the matching page of jobs
      */
-    Page<Job> list(List<FilterCriteria> filters, Pageable pageable);
+    Page<Job> list(List<FilterCriteria> filters, String search, Pageable pageable);
 
     /**
-     * Fetches a single job by id.
+     * Returns a job.
      *
      * @param id the job id
      * @return the job
@@ -42,40 +40,53 @@ public interface JobService {
     Job get(long id);
 
     /**
-     * Creates a new job and dispatches it to {@link JobStatus#RUNNING} immediately, unless another job of the same type with an overlapping scope is
-     * already active — in that case it's created {@link JobStatus#QUEUED} and dispatched automatically once that conflict clears.
+     * Creates a job and schedules its first run when it runs by a schedule.
      *
-     * @param request the job type and scope
-     * @return the created job, either {@link JobStatus#RUNNING} or {@link JobStatus#QUEUED}
+     * @param request the settings of the job
+     * @return the created job
+     * @throws ValidationException if a rule of the job type is broken
      */
-    Job create(CreateJobRequest request);
+    Job create(JobRequest request);
 
     /**
-     * Cancels a running or queued job.
+     * Replaces the settings of a job; its type never changes. Runs already queued keep the settings they were queued with.
      *
      * @param id the job id
-     * @return the cancelled job
+     * @param request the new settings
+     * @return the changed job
      * @throws ResourceNotFoundException if no job with that id exists
-     * @throws InvalidJobStateException if the job isn't currently {@link JobStatus#RUNNING} or {@link JobStatus#QUEUED}
+     * @throws ValidationException if the request changes the job type or breaks a rule of the job type
      */
-    Job cancel(long id);
+    Job update(long id, JobRequest request);
 
     /**
-     * Records that the downstream service executing a job finished it, moving the job to {@link JobStatus#SUCCEEDED} or {@link JobStatus#FAILED}
-     * and re-scanning the queue for its job type. A completion for a job that's no longer {@link JobStatus#RUNNING} (e.g. cancelled meanwhile) is
-     * ignored.
+     * Turns the schedule of a job on or off.
      *
      * @param id the job id
-     * @param success whether the job succeeded
+     * @param active whether the schedule is on
+     * @return the changed job
      * @throws ResourceNotFoundException if no job with that id exists
      */
-    void complete(long id, boolean success);
+    Job setActive(long id, boolean active);
 
     /**
-     * Deletes a job together with all of its log lines.
+     * Deletes a job with all its runs, their files and logs.
      *
      * @param id the job id
      * @throws ResourceNotFoundException if no job with that id exists
+     * @throws InvalidJobStateException if the job has an active run
      */
     void delete(long id);
+
+    /**
+     * Queues a run of a job now, whatever its schedule.
+     *
+     * @param id the job id
+     * @param files the files uploaded with the run: one per scope entry for a stooq file backfill, none for every other job
+     * @return the queued (or already started) run
+     * @throws ResourceNotFoundException if no job with that id exists
+     * @throws InvalidJobStateException if the job has an active run
+     * @throws ValidationException if the files do not fit the job
+     */
+    JobRun runNow(long id, List<UploadedFile> files);
 }

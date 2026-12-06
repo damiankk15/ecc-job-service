@@ -15,14 +15,14 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * A single log line recorded during a {@link Job}'s execution.
+ * A single log line recorded during a {@link JobRun}.
  *
  * @author Damian Kuras
  * @version 1.0
  * @since 0.0.1-SNAPSHOT
  */
 @Entity
-@Table(name = "job_log", indexes = @Index(name = "idx_job_log_job_id", columnList = "job_id"))
+@Table(name = "job_log", indexes = @Index(name = "idx_job_log_run_id", columnList = "run_id"))
 public class JobLog {
 
     /**
@@ -34,12 +34,12 @@ public class JobLog {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "job_id", nullable = false)
-    private Long jobId;
+    @Column(name = "run_id", nullable = false)
+    private Long runId;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "job_id", insertable = false, updatable = false)
-    private Job job;
+    @JoinColumn(name = "run_id", insertable = false, updatable = false)
+    private JobRun run;
 
     @Column(nullable = false)
     private Instant createdAt;
@@ -60,13 +60,13 @@ public class JobLog {
      * Creates a new, not yet persisted log line. A message longer than {@link #MESSAGE_MAX_LENGTH} is truncated to fit rather than rejected, so an
      * oversized line (e.g. one carrying a stack trace) is still kept.
      *
-     * @param jobId the id of the {@link Job} this line was recorded for
+     * @param runId the id of the {@link JobRun} this line was recorded for
      * @param createdAt when this line was recorded
      * @param logLevel the line's severity
      * @param message the line's text
      */
-    public JobLog(Long jobId, Instant createdAt, LogLevel logLevel, String message) {
-        this.jobId = jobId;
+    public JobLog(Long runId, Instant createdAt, LogLevel logLevel, String message) {
+        this.runId = runId;
         this.createdAt = createdAt;
         this.logLevel = logLevel;
         this.message = message.length() > MESSAGE_MAX_LENGTH ? message.substring(0, MESSAGE_MAX_LENGTH) : message;
@@ -82,12 +82,12 @@ public class JobLog {
     }
 
     /**
-     * Returns the id of the job this line was recorded for.
+     * Returns the id of the run this line was recorded for.
      *
-     * @return the job id
+     * @return the run id
      */
-    public Long getJobId() {
-        return jobId;
+    public Long getRunId() {
+        return runId;
     }
 
     /**

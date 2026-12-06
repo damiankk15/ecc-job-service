@@ -1,11 +1,11 @@
 package com.ecc.job.service;
 
-import com.ecc.job.entity.Job;
-import com.ecc.job.entity.JobStatus;
+import com.ecc.job.entity.JobRun;
 import com.ecc.job.entity.JobType;
-import com.ecc.job.repository.JobRepository;
-import com.ecc.job.service.execution.JobCompletedEvent;
+import com.ecc.job.entity.RunStatus;
+import com.ecc.job.repository.JobRunRepository;
 import com.ecc.job.service.execution.JobExecutionTrigger;
+import com.ecc.job.service.execution.RunCompletedEvent;
 import com.ecc.job.util.Instants;
 import java.util.Collections;
 import java.util.List;
@@ -17,9 +17,9 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 /**
- * Decides whether a job can run immediately or must queue behind a conflicting one, and drives it from {@link JobStatus#QUEUED} through
- * {@link JobStatus#RUNNING} to a terminal state. Two jobs of the same {@link JobType} whose {@code scope} lists overlap never run concurrently — the
- * later one queues until the earlier one finishes or is cancelled.
+ * Decides whether a run can start immediately or must queue behind a conflicting one, and drives it from {@link RunStatus#QUEUED} through
+ * {@link RunStatus#RUNNING} to a terminal state. Two runs of the same {@link JobType} whose {@code scope} lists overlap never execute concurrently —
+ * the later one queues until the earlier one finishes or is cancelled.
  *
  * @author Damian Kuras
  * @version 1.0
@@ -30,116 +30,114 @@ public class JobDispatchService {
 
     private static final Logger log = LoggerFactory.getLogger(JobDispatchService.class);
 
-    // Guards the check-then-dispatch sequence in tryDispatch/dispatchQueuedJobs so two concurrently-created overlapping jobs can't both see "not
+    // Guards the check-then-dispatch sequence in tryDispatch/dispatchQueuedRuns so two concurrently-queued overlapping runs can't both see "not
     // blocked" at once. Single-JVM only — a multi-instance deployment would need DB-level locking instead.
     private final Object dispatchLock = new Object();
 
-    private final JobRepository jobRepository;
+    private final JobRunRepository jobRunRepository;
     private final JobExecutionTrigger jobExecutionTrigger;
     private final ApplicationEventPublisher events;
 
     /**
      * Creates a new dispatch service.
      *
-     * @param jobRepository the repository used to query and persist jobs
-     * @param jobExecutionTrigger starts the actual work behind a dispatched job
-     * @param events used to publish {@link JobTerminatedEvent} when a job reaches a terminal status
+     * @param jobRunRepository the repository used to query and persist runs
+     * @param jobExecutionTrigger starts the actual work behind a dispatched run
+     * @param events used to publish {@link RunTerminatedEvent} when a run reaches a terminal status
      */
-    public JobDispatchService(JobRepository jobRepository, JobExecutionTrigger jobExecutionTrigger, ApplicationEventPublisher events) {
-        this.jobRepository = jobRepository;
+    public JobDispatchService(JobRunRepository jobRunRepository, JobExecutionTrigger jobExecutionTrigger, ApplicationEventPublisher events) {
+        this.jobRunRepository = jobRunRepository;
         this.jobExecutionTrigger = jobExecutionTrigger;
         this.events = events;
     }
 
     /**
-     * Dispatches {@code job} to {@link JobStatus#RUNNING} if nothing of the same {@link JobType} with an overlapping scope is already active;
-     * otherwise leaves it {@link JobStatus#QUEUED}.
+     * Dispatches {@code run} to {@link RunStatus#RUNNING} if nothing of the same {@link JobType} with an overlapping scope is already active;
+     * otherwise leaves it {@link RunStatus#QUEUED}.
      *
-     * @param job a newly-created, already-persisted, {@link JobStatus#QUEUED} job
+     * @param run a newly-queued, already-persisted run
      */
-    public void tryDispatch(Job job) {
+    public void tryDispatch(JobRun run) {
         synchronized (dispatchLock) {
-            if (!isBlocked(job)) {
-                dispatch(job);
+            if (!isBlocked(run)) {
+                dispatch(run);
             }
         }
     }
 
     /**
-     * Re-checks every {@link JobStatus#QUEUED} job of the given type, oldest first, and dispatches any that are no longer blocked. Called after a job
-     * of that type finishes or a queued one is cancelled, since either can free up a conflicting job behind it.
+     * Re-checks every {@link RunStatus#QUEUED} run of the given type, oldest first, and dispatches any that are no longer blocked. Called after a run
+     * of that type finishes or a queued one is cancelled, since either can free up a conflicting run behind it.
      *
      * @param jobType the job type to re-scan
      */
-    public void dispatchQueuedJobs(JobType jobType) {
+    public void dispatchQueuedRuns(JobType jobType) {
         synchronized (dispatchLock) {
-            List<Job> queued = jobRepository.findByJobTypeAndJobStatusInOrderByIdAsc(jobType, List.of(JobStatus.QUEUED));
+            List<JobRun> queued = jobRunRepository.findByJobTypeAndRunStatusInOrderByIdAsc(jobType, List.of(RunStatus.QUEUED));
 
-            for (Job job : queued) {
-                if (!isBlocked(job)) {
-                    dispatch(job);
+            for (JobRun run : queued) {
+                if (!isBlocked(run)) {
+                    dispatch(run);
                 }
             }
         }
     }
 
     /**
-     * Best-effort request to stop the work behind an in-flight job, delegating to whatever {@link JobExecutionTrigger} started it.
+     * Best-effort request to stop the work behind an in-flight run, delegating to whatever {@link JobExecutionTrigger} started it.
      *
-     * @param job a job just marked {@link JobStatus#CANCELLED}, previously {@link JobStatus#RUNNING}
+     * @param run a run just marked {@link RunStatus#CANCELLED}, previously {@link RunStatus#RUNNING}
      */
-    public void cancelExecution(Job job) {
-        jobExecutionTrigger.cancel(job);
+    public void cancelExecution(JobRun run) {
+        jobExecutionTrigger.cancel(run);
     }
 
     /**
-     * Records the outcome of a job's execution and re-scans the queue for its job type. If the job was deleted while its execution was still in
-     * flight, this logs a warning and returns without failing — there's nothing left to update, and a deleted job was never counted as a blocker for
-     * anything else in the first place. Likewise, if the job is no longer {@link JobStatus#RUNNING} (it was cancelled while this completion was in
-     * flight from the downstream service), the event is ignored so a late success/failure can't clobber the cancellation — {@code cancel} already
-     * re-scans the queue itself, so nothing is lost by skipping that here too.
+     * Records the outcome of a run and re-scans the queue for its job type. If the run was deleted (with its job) while its execution was still in
+     * flight, this logs a warning and returns without failing. Likewise, if the run is no longer {@link RunStatus#RUNNING} (it was cancelled while
+     * this completion was in flight from the downstream service), the event is ignored so a late success/failure can't clobber the cancellation —
+     * {@code cancel} already re-scans the queue itself, so nothing is lost by skipping that here too.
      *
      * @param event the completion event published by a {@link JobExecutionTrigger}
      */
     @EventListener
-    public void onJobCompleted(JobCompletedEvent event) {
-        Optional<Job> maybeJob = jobRepository.findById(event.jobId());
+    public void onRunCompleted(RunCompletedEvent event) {
+        Optional<JobRun> maybeRun = jobRunRepository.findById(event.runId());
 
-        if (maybeJob.isEmpty()) {
-            log.warn("Job {} completed but no longer exists (likely deleted mid-execution)", event.jobId());
+        if (maybeRun.isEmpty()) {
+            log.warn("Run {} completed but no longer exists (likely deleted mid-execution)", event.runId());
 
             return;
         }
 
-        Job job = maybeJob.get();
+        JobRun run = maybeRun.get();
 
-        if (job.getJobStatus() != JobStatus.RUNNING) {
+        if (run.getRunStatus() != RunStatus.RUNNING) {
             log.warn(
-                "Job {} completed but is already {} (likely cancelled while its downstream execution was still in flight) — ignoring",
-                event.jobId(),
-                job.getJobStatus()
+                "Run {} completed but is already {} (likely cancelled while its downstream execution was still in flight) — ignoring",
+                event.runId(),
+                run.getRunStatus()
             );
 
             return;
         }
 
-        job.finish(event.success(), Instants.now());
-        jobRepository.save(job);
-        events.publishEvent(new JobTerminatedEvent(job.getId()));
+        run.finish(event.success(), Instants.now());
+        jobRunRepository.save(run);
+        events.publishEvent(new RunTerminatedEvent(run.getId()));
 
-        dispatchQueuedJobs(job.getJobType());
+        dispatchQueuedRuns(run.getJobType());
     }
 
     /**
-     * Checks whether an earlier job of the same type and overlapping scope is still active. Only jobs with a smaller id than {@code candidate} count
-     * — {@code id} is a reliable, collision-free insertion-order signal (unlike {@code createdAt}, which is truncated to whole seconds and can
-     * be identical for jobs created moments apart).
+     * Checks whether an earlier run of the same type and overlapping scope is still active. Only runs with a smaller id than {@code candidate} count
+     * — {@code id} is a reliable, collision-free insertion-order signal.
      *
-     * @param candidate the job to check
-     * @return {@code true} if an earlier, active, scope-overlapping job of the same type exists
+     * @param candidate the run to check
+     * @return {@code true} if an earlier, active, scope-overlapping run of the same type exists
      */
-    private boolean isBlocked(Job candidate) {
-        List<Job> active = jobRepository.findByJobTypeAndJobStatusInOrderByIdAsc(candidate.getJobType(), JobStatus.activeStatuses());
+    private boolean isBlocked(JobRun candidate) {
+        List<JobRun> active = jobRunRepository.findByJobTypeAndRunStatusInOrderByIdAsc(candidate.getJobType(), RunStatus.activeStatuses());
 
         return active
             .stream()
@@ -148,15 +146,15 @@ public class JobDispatchService {
     }
 
     /**
-     * Marks {@code job} as {@link JobStatus#RUNNING}, persists it, and starts its execution. Callers are responsible for confirming it's not
-     * {@link #isBlocked(Job) blocked} first.
+     * Marks {@code run} as {@link RunStatus#RUNNING}, persists it, and starts its execution. Callers are responsible for confirming it's not
+     * {@link #isBlocked(JobRun) blocked} first.
      *
-     * @param job the job to dispatch
+     * @param run the run to dispatch
      */
-    private void dispatch(Job job) {
-        job.start(Instants.now());
-        jobRepository.save(job);
+    private void dispatch(JobRun run) {
+        run.start(Instants.now());
+        jobRunRepository.save(run);
 
-        jobExecutionTrigger.trigger(job);
+        jobExecutionTrigger.trigger(run);
     }
 }

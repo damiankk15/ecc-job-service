@@ -13,6 +13,8 @@ spring:
 job:
   execution:
     mock-delay-ms: 100
+  scheduler:
+    enabled: false
 
 # Replaces the main application.yml in tests, so it needs every property the beans read; tests never call the company-service.
 company:

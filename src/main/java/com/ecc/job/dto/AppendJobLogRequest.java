@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 /**
- * Request body for recording a new {@link JobLog} line, posted by whichever downstream service is executing the job.
+ * Request body for recording a new {@link JobLog} line, posted by whichever downstream service is executing the run.
  *
  * @param logLevel the line's severity
  * @param message the line's text; must not be blank

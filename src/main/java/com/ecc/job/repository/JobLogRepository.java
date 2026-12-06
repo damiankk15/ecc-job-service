@@ -1,6 +1,7 @@
 package com.ecc.job.repository;
 
 import com.ecc.job.entity.JobLog;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,28 +20,28 @@ import org.springframework.data.repository.query.Param;
  */
 public interface JobLogRepository extends JpaRepository<JobLog, Long> {
     /**
-     * Fetches a page of log lines for the given job.
+     * Fetches a page of log lines of the given run.
      *
-     * @param jobId the job id to match
+     * @param runId the run id to match
      * @param pageable page number, size, and sort order
      * @return the matching page of log lines
      */
-    Page<JobLog> findByJobId(Long jobId, Pageable pageable);
+    Page<JobLog> findByRunId(Long runId, Pageable pageable);
 
     /**
-     * Fetches every log line for the given job, oldest first. Used to replay the full backlog when a client subscribes to the live log stream.
+     * Fetches every log line of the given run, oldest first. Used to replay the full backlog when a client subscribes to the live log stream.
      *
-     * @param jobId the job id to match
+     * @param runId the run id to match
      * @return the matching log lines ordered by {@code id} ascending
      */
-    List<JobLog> findByJobIdOrderByIdAsc(Long jobId);
+    List<JobLog> findByRunIdOrderByIdAsc(Long runId);
 
     /**
-     * Deletes every log line for the given job in a single statement. Must run inside a transaction.
+     * Deletes every log line of the given runs in a single statement. Must run inside a transaction.
      *
-     * @param jobId the job id to match
+     * @param runIds the run ids to match
      */
     @Modifying
-    @Query("delete from JobLog l where l.jobId = :jobId")
-    void deleteByJobId(@Param("jobId") Long jobId);
+    @Query("delete from JobLog l where l.runId in :runIds")
+    void deleteByRunIdIn(@Param("runIds") Collection<Long> runIds);
 }

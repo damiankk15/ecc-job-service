@@ -1,65 +1,78 @@
 package com.ecc.job.service.execution;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.ecc.job.entity.Job;
 import com.ecc.job.entity.JobType;
 import com.ecc.job.service.execution.handler.JobTypeExecutionHandler;
+import com.ecc.job.service.execution.testcase.ForTypeTestCase;
+import com.ecc.job.service.execution.testcase.JobTypeExecutionHandlerFactoryTestCase;
+import com.ecc.job.service.execution.testcase.RecordingHandler;
+import com.ecc.job.service.log.JobLogService;
+import com.ecc.job.support.Outcome;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
-import org.junit.jupiter.api.Test;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ArgumentsSource;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
+@ExtendWith(MockitoExtension.class)
 class JobTypeExecutionHandlerFactoryTest {
 
-    @Test
-    void forType_returnsTheHandlerThatSupportsThatJobType() {
-        RecordingHandler listHandler = new RecordingHandler(JobType.COMPANY_LIST_UPDATE);
-        RecordingHandler detailsHandler = new RecordingHandler(JobType.COMPANY_DETAILS_UPDATE);
-        JobTypeExecutionHandlerFactory factory = new JobTypeExecutionHandlerFactory(List.of(listHandler, detailsHandler));
+    @Mock
+    private JobLogService jobLogService;
 
-        assertThat(factory.forType(JobType.COMPANY_LIST_UPDATE)).isSameAs(listHandler);
-        assertThat(factory.forType(JobType.COMPANY_DETAILS_UPDATE)).isSameAs(detailsHandler);
-    }
+    @Mock
+    private ApplicationEventPublisher events;
 
-    @Test
-    void constructor_withUnsupportedJobType_throwsIllegalState() {
-        List<JobTypeExecutionHandler> handlers = List.of(new RecordingHandler(JobType.COMPANY_LIST_UPDATE));
+    @DisplayName(
+        "[JobTypeExecutionHandlerFactory] -> Should map every job type to its handler or to a no-worker handler, or reject two handlers of one type"
+    )
+    @ParameterizedTest(name = "[{index}] -> {argumentSetName}")
+    @ArgumentsSource(JobTypeExecutionHandlerFactoryTestCase.ArgumentsProvider.class)
+    void shouldMapJobTypesToHandlers(JobTypeExecutionHandlerFactoryTestCase testCase) {
+        // given
 
-        assertThatThrownBy(() -> new JobTypeExecutionHandlerFactory(handlers))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessageContaining("COMPANY_DETAILS_UPDATE");
-    }
-
-    @Test
-    void constructor_withTwoHandlersForTheSameJobType_throwsIllegalState() {
-        List<JobTypeExecutionHandler> handlers = List.of(
-            new RecordingHandler(JobType.COMPANY_LIST_UPDATE),
-            new RecordingHandler(JobType.COMPANY_LIST_UPDATE),
-            new RecordingHandler(JobType.COMPANY_DETAILS_UPDATE)
+        // when
+        Outcome<Map<JobType, String>> handlers = Outcome.of(() ->
+            describe(new JobTypeExecutionHandlerFactory(testCase.handlers(), jobLogService, events))
         );
 
-        assertThatThrownBy(() -> new JobTypeExecutionHandlerFactory(handlers))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessageContaining("COMPANY_LIST_UPDATE");
+        // then
+        assertEquals(testCase.expectedHandlers(), handlers);
     }
 
-    private static final class RecordingHandler implements JobTypeExecutionHandler {
+    @DisplayName("[forType] -> Should return the registered handler of a job type, or a no-worker handler for a type without one")
+    @ParameterizedTest(name = "[{index}] -> {argumentSetName}")
+    @ArgumentsSource(ForTypeTestCase.ArgumentsProvider.class)
+    void shouldReturnHandlerOfJobType(ForTypeTestCase testCase) {
+        // given
+        JobTypeExecutionHandlerFactory factory = new JobTypeExecutionHandlerFactory(
+            List.of(new RecordingHandler(JobType.COMPANY_LIST_UPDATE)),
+            jobLogService,
+            events
+        );
 
-        private final JobType jobType;
+        // when
+        JobTypeExecutionHandler handler = factory.forType(testCase.jobType());
 
-        private RecordingHandler(JobType jobType) {
-            this.jobType = jobType;
-        }
+        // then
+        assertEquals(testCase.expectedHandler(), describe(handler));
+    }
 
-        @Override
-        public JobType supports() {
-            return jobType;
-        }
+    private static Map<JobType, String> describe(JobTypeExecutionHandlerFactory factory) {
+        Map<JobType, String> handlers = new LinkedHashMap<>();
+        Arrays.stream(JobType.values()).forEach(jobType -> handlers.put(jobType, describe(factory.forType(jobType))));
 
-        @Override
-        public void trigger(Job job) {}
+        return handlers;
+    }
 
-        @Override
-        public void cancel(Job job) {}
+    private static String describe(JobTypeExecutionHandler handler) {
+        return handler.getClass().getSimpleName() + ":" + handler.supports();
     }
 }
