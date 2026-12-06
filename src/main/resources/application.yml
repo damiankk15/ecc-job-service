@@ -51,4 +51,9 @@ company:
     base-url: ${COMPANY_SERVICE_BASE_URL:http://localhost:8080}
     company-list-update-path: /internal/companies/list-update
     company-details-update-path: /internal/companies/details-update
+    company-quotes-update-path: /internal/companies/quotes-update
+    index-quotes-update-path: /internal/companies/index-quotes-update
+    company-quotes-backfill-path: /internal/companies/quotes-backfill
+    index-quotes-backfill-path: /internal/companies/index-quotes-backfill
+    scoring-recalc-path: /internal/companies/scoring-recalc
     job-cancel-path: /internal/companies/jobs/{jobId}/cancel

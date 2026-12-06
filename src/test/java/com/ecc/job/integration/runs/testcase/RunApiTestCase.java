@@ -58,6 +58,7 @@ public record RunApiTestCase(
                 argumentSet("Read the log of a run", readLogsTestCase()),
                 argumentSet("Report a warning", appendWarningTestCase()),
                 argumentSet("Report progress on the former path", progressOnFormerPathTestCase()),
+                argumentSet("Read the files of a run without uploads", filesWithoutUploadsTestCase()),
                 argumentSet("Report completion", completeTestCase())
             );
         }
@@ -201,6 +202,15 @@ public record RunApiTestCase(
             .request(fixture -> postJson("/internal/jobs/{runId}/progress", fixture.runId(), "{\"processedItems\":1,\"totalItems\":4}"))
             .expectedStatus(HttpStatus.NO_CONTENT)
             .expectedBody(content().string(""))
+            .build();
+    }
+
+    private static RunApiTestCase filesWithoutUploadsTestCase() {
+        return RunApiTestCase.builder()
+            .existingJob(job("files-without-uploads"))
+            .request(fixture -> get("/internal/job-runs/{runId}/files", fixture.runId()))
+            .expectedStatus(HttpStatus.OK)
+            .expectedBody(jsonPath("$.data").isEmpty())
             .build();
     }
 

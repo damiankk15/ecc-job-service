@@ -4,14 +4,17 @@ import com.ecc.job.assembler.JobLogModelAssembler;
 import com.ecc.job.dto.ApiResponse;
 import com.ecc.job.dto.AppendJobLogRequest;
 import com.ecc.job.dto.JobCompletionRequest;
+import com.ecc.job.dto.RunFileContent;
 import com.ecc.job.dto.RunProgressRequest;
 import com.ecc.job.model.JobLogModel;
 import com.ecc.job.service.JobRunService;
 import com.ecc.job.service.log.JobLogService;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -19,7 +22,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Internal, service-to-service endpoints through which the service executing a run reports its log lines, progress and completion. Also served
+ * Internal, service-to-service endpoints through which the service executing a run reads its uploaded files and reports its log lines,
+ * progress and completion. Also served
  * under the former {@code /internal/jobs/{id}} paths, where the id is the run id, so a downstream service built against them keeps working.
  *
  * @author Damian Kuras
@@ -45,6 +49,19 @@ public class InternalJobRunController {
         this.jobRunService = jobRunService;
         this.jobLogService = jobLogService;
         this.jobLogModelAssembler = jobLogModelAssembler;
+    }
+
+    /**
+     * Returns the stooq CSVs uploaded with a run, in upload order.
+     *
+     * @param runId the run id
+     * @return {@code 200 OK} with the files; an empty list for a run without files
+     */
+    @GetMapping("/files")
+    public ResponseEntity<ApiResponse<List<RunFileContent>>> files(@PathVariable long runId) {
+        List<RunFileContent> files = jobRunService.filesOf(List.of(runId)).getOrDefault(runId, List.of()).stream().map(RunFileContent::of).toList();
+
+        return ResponseEntity.ok(ApiResponse.ok(files));
     }
 
     /**
